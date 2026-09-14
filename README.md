@@ -37,8 +37,9 @@ SIGNUP_OPEN ─→ MATCHING ─→ PREPARING ─→ RECOMMENDING ─→ LAUNCHIN
   with a red **⚠ Proceed anyway** escape hatch for lists hosted elsewhere),
   plus up to 8 custom items (each with an optional description). The form's
   **first** field is **how many anime you want (1–3)** — a maximum, not a quota.
-- **Matching** (unchanged tools): 🧩 Grouping, 🔀 Shuffle, manual row-reorder +
-  Group column in the sheet, ✅ Validate. Instead of Launch, the manager presses
+- **Matching** (unchanged tools): 🧩 Grouping, 🔀 Shuffle, hand-tuning in
+  the sheet (type new numbers into **Row #** or drag whole rows; the Group
+  column; **Anime wanted**), ✅ Validate. Instead of Launch, the manager presses
   **🎯 Start Recommending** — assignments lock.
 - **Preparing** (new batched job): each participant's private thread is created
   *now*, with a task card: who they're the Secret Santa of, that person's
@@ -47,7 +48,8 @@ SIGNUP_OPEN ─→ MATCHING ─→ PREPARING ─→ RECOMMENDING ─→ LAUNCHIN
   Santa's mission (giftee, list, 👁 answers, their own send history with
   ✅/⏳/😞 marks), the anime they themselves accepted, and their controls, all
   in ONE embed — edited in place on every change. The Santa sends up to the
-  giftee's own maximum (`signups.max_recos`, 1–3) via the MAL search wizard; each pick
+  giftee's own maximum (`signups.max_recos`, 1–3) via the MAL search wizard,
+  with an optional **note** (`recos.note`) that rides on the pick; each pick
   lands as a transient card with **[Thank you!😊]** / **[Sorry😞]**.
   Accepting removes the card (the anime moves into the panel) and can still
   be undone through the panel's **[I'll change my mind😞]** until Launch.
@@ -55,8 +57,18 @@ SIGNUP_OPEN ─→ MATCHING ─→ PREPARING ─→ RECOMMENDING ─→ LAUNCHIN
   title as un-re-pickable history, and re-opens a slot. Because the count is a
   maximum, **one accepted pick per person is enough to launch**. Manager
   tools: 🔄 Refresh, 📣 Remind Now, ⏰ Auto-stop (locks pending picks at the
-  recommendation deadline), ↩ Back to Matching; per-person detail lives in the
-  sheet, linked in every panel body.
+  recommendation deadline), **👥 Apply Sheet Edits** (kick or add
+  participants by deleting/adding sheet rows, see below), ↩ Back to Matching;
+  per-person detail lives in the sheet, linked in every panel body.
+- **Roster edits mid-phase** (v7.2, `roster.ts`): the sheet is the
+  interface — delete a row to remove someone, add a row carrying a Discord
+  User ID to bring someone in, edit **Anime wanted** to change a maximum. The
+  planner diffs the sheet against D1, lists every assignment the change
+  breaks (the loop is a chain, so removing or inserting a link re-pairs its
+  neighbours), and applies on confirm: picks that crossed a changed link are
+  removed rather than re-attributed, the receiver's decline budget resets,
+  and the Discord fan-out (stale cards, notices, new threads, panel
+  refreshes) rides the batched prepare job.
 - **Launch onward**: identical to v2, except Launch refuses only while a Santa
   hasn't sent a pick, locks any still-pending picks itself (after a bold
   **‼️The pending picks will be locked** warning), creates **one review doc per
@@ -88,8 +100,9 @@ src/
   cards.ts      thread-card builders (Santa mission, pick, assignment, reveal)
   handlers/     router, /setup, manager panel, signup wizard, recommending phase
   panels.ts     pure render(state) → panel payloads for both pinned panels
-  validate.ts   sheet↔D1 reconciliation; row order + Group column = the loops
-  sheet.ts      sheet layout; derived Santa + per-slot Recommendation blocks (never read as input)
+  validate.ts   sheet↔D1 reconciliation; Row # / positions + Group column = the loops
+  roster.ts     RECOMMENDING roster edits: sheet diff → plan (pure) → apply; fan-out via the prepare job
+  sheet.ts      sheet layout; input columns found by header name; derived Santa + per-slot blocks
   google.ts     OAuth token cache + Drive/Sheets/Docs REST
   mal.ts        official MAL / Jikan search + EN/JP re-ranking + 24 h cache
   discord.ts    REST client + component/response builders
@@ -142,7 +155,10 @@ npm run deploy
 > columns from `signups` onto `recos` (one doc per anime) and caps every pick
 > maximum at **3**: an already-launched participant's doc becomes the doc of
 > their first live pick, and the launch job creates the missing ones on its
-> next tick.
+> next tick. `0011` records the gallery message ids for Abort. `0012` adds
+> `recos.note` (the Santa's note); the sheet gains an **Anime wanted** column
+> at the same time — an existing sheet picks the new layout up on its next
+> rewrite, and until then the bot reads its columns by header name.
 
 ### 3. Google Cloud OAuth client
 
@@ -203,15 +219,19 @@ Everything happens on the two pinned panels:
      freely.
    - **🔀 Shuffle** (step 2) re-draws the order *within each group
      independently*, preserving membership.
-   - **Manual control = two sheet levers**: reorder rows (loop order) and edit
-     the **Group** column (loop membership; blank = 1). Each row's Secret Santa
-     is simply the next row *within its group's block* — that person picks FOR
-     this row.
-   - **Validate** parses the Group column (positive integers, normalized to
-     1..G by first appearance), blocks on any 1-member group
+   - **Manual control = three sheet levers**: the **Row #** column (type new
+     numbers — decimals slot between rows — or drag whole rows), the
+     **Group** column (loop membership; blank = 1) and **Anime wanted**
+     (each participant's pick maximum). Each row's Secret Santa is simply the
+     next row *within its group's block* — that person picks FOR this row.
+   - **Validate** takes the order from the Row # numbers when any differ
+     from what the bot last wrote (else from the row positions, so drags
+     keep working), parses the Group column (positive integers, normalized
+     to 1..G by first appearance), blocks on any 1-member group
      (self-assignment), warns on 2-member groups (mutual pair — fine if
      intended), then re-sorts rows into contiguous group blocks and adopts
-     order + membership into D1.
+     order + membership (+ Anime wanted) into D1. Input columns are located
+     by header name, so a sheet from an older layout still reads correctly.
    - **🎯 Start Recommending** asks for the **recommendation deadline**
      (modal), validates once more, **locks the assignment**, and runs the
      batched prepare job: one private thread + Santa mission card per
@@ -226,7 +246,9 @@ Everything happens on the two pinned panels:
    the panel shows both totals — **participants** with an accepted anime and
    **picks** accepted out of everything asked for — and **🔄 Refresh** queues a
    repaint. Manager levers: **📣 Remind Now** (nudges Santas
-   who owe a pick + giftees who owe a reply) and **↩ Back to Matching** (wipes
+   who owe a pick + giftees who owe a reply), **👥 Apply Sheet Edits** (kick
+   or add participants by deleting/adding sheet rows; the review lists every
+   assignment it changes before you confirm) and **↩ Back to Matching** (wipes
    all picks; threads are reused later). **🚀 Launch** refuses only while some
    Santa hasn't sent a pick; ⏳ pending picks are locked by the launch itself
    after a bold **‼️The pending picks will be locked** warning.
@@ -286,10 +308,13 @@ Everything happens on the two pinned panels:
   from moderators. Review-doc URLs are capabilities: they only ever appear
   inside the owner's private thread until Close flips docs read-only.
 - **Left-server participants:** the row is kept and the loop stays intact. If a
-  vanished Santa never picks, the manager's levers are 📣 Remind, ↩ Back to
-  Matching (regroup without them after removing their row via Validate), or
-  waiting them out; giftees who never reply are covered by the launch sweep
-  (pending picks lock at Launch).
+  vanished Santa never picks, the manager's levers are 📣 Remind, deleting
+  their sheet row + **👥 Apply Sheet Edits** (the loop closes around them,
+  their thread goes, their giftee gets a new Santa), or waiting them out;
+  giftees who never reply are covered by the launch sweep (pending picks lock
+  at Launch). Apply is capped at 10 additions and 10 removals per press —
+  each addition costs a member lookup and each removal a thread deletion,
+  inline, inside one invocation's subrequest budget.
 - Refresh tokens are AES-GCM encrypted at rest (`TOKEN_ENC_KEY`); OAuth `state`
   is random with a 10-minute TTL; every manager action is role-checked
   server-side.

@@ -1,9 +1,13 @@
-// Sheet layout + rewrite/read helpers (v3). The sheet's row order and its
-// manager-editable Group column ARE the assignment (rows = loop order, Group =
-// loop membership) while MATCHING lasts; the derived Secret Santa column and
-// the Recommendation/Rec. Status block are always written by the bot and never
-// read back as input. Once recommendations start, the assignment is frozen —
-// the sheet becomes a dashboard.
+// Sheet layout + rewrite/read helpers (v3). While MATCHING lasts, the sheet's
+// row order (typed Row # numbers or the rows' positions), its Group column
+// and its Anime wanted column ARE the assignment (rows = loop order, Group =
+// loop membership, Anime wanted = each pick maximum); the derived Secret Santa
+// column and the Recommendation/Rec. Status block are always written by the
+// bot and never read back as input. Once recommendations start the assignment
+// is frozen; the sheet still takes ROSTER edits (a deleted row, a new row with
+// a User ID, an Anime wanted change — roster.ts) and is a dashboard otherwise.
+// Input columns are located by header name, so a sheet written by an older
+// layout keeps reading correctly until its next rewrite refreshes the header.
 
 import type { Env, EventRow, FormItem, GuildRow, RecoRow, SignupRow } from './types';
 import {
@@ -37,11 +41,14 @@ export function colLetter(n: number): string {
 }
 
 // Fixed columns before the custom items block.
-const FIXED = 4; // A Row#, B User ID, C Display name, D MAL/AniList
+const FIXED = 5; // A Row#, B User ID, C Display name, D MAL/AniList, E Anime wanted
 
 export interface Layout {
   itemCount: number;
   maxRecos: number;
+  /** "Anime wanted" — how many picks the participant asked for (1–3). Read
+   *  back as input: it is the only way to set it for a row the manager adds. */
+  wantsCol: number;
   groupCol: number;
   santaCol: number;
   /** Per-person Sorry😞 budget remaining — the decline count has no other home. */
@@ -83,6 +90,7 @@ export function layoutOf(items: FormItem[], maxRecos = 1): Layout {
   return {
     itemCount: k,
     maxRecos: n,
+    wantsCol: FIXED,              // E — editable: a row's pick maximum
     groupCol: FIXED + k + 1,      // manager-editable loop membership
     santaCol: FIXED + k + 2,      // derived: next row within the group
     declinesCol: FIXED + k + 3,   // derived: Sorry😞s the person has left
@@ -109,10 +117,86 @@ export function headerRow(items: FormItem[], maxRecos = 1): string[] {
     );
   }
   return [
-    'Row #', 'User ID 🔑', 'Display name', 'MAL/AniList',
-    ...items.map((it) => (it.visible_to_recommender ? it.label : `${it.label} 🔒`)),
-    'Group', 'Secret Santa', 'Sorry😞s left', ...recoHeaders,
+    HEADER.rowNo, HEADER.userId, HEADER.name, HEADER.link, HEADER.wants,
+    ...items.map(itemHeader),
+    HEADER.group, 'Secret Santa', 'Sorry😞s left', ...recoHeaders,
   ];
+}
+
+/** The header cells the bot reads back by name (see `sheetColumns`). */
+export const HEADER = {
+  rowNo: 'Row #',
+  userId: 'User ID 🔑',
+  name: 'Display name',
+  link: 'MAL/AniList',
+  wants: 'Anime wanted',
+  group: 'Group',
+} as const;
+
+export const itemHeader = (it: Pick<FormItem, 'label' | 'visible_to_recommender'>): string =>
+  (it.visible_to_recommender ? it.label : `${it.label} 🔒`);
+
+/** A Discord snowflake as it sits in the 🔑 column. */
+export const isDiscordId = (s: string): boolean => /^\d{5,20}$/.test(s);
+
+/**
+ * Where the input columns are, by header NAME — so a sheet whose header was
+ * written by an older layout (or one the manager renamed a column in) is still
+ * read correctly; anything not found falls back to the computed layout. Item
+ * columns are looked up by their header text too.
+ */
+export interface SheetCols {
+  rowNo: number;
+  userId: number;
+  name: number;
+  link: number;
+  /** null when this sheet's header predates the column. */
+  wants: number | null;
+  group: number;
+  /** item_id → 0-based column, or null when the header lacks that item. */
+  items: Map<number, number | null>;
+}
+
+export function sheetColumns(header: string[], items: FormItem[]): SheetCols {
+  const layout = layoutOf(items);
+  const cells = header.map((h) => (h ?? '').toString().trim());
+  const find = (name: string, fallback: number | null): number | null => {
+    const i = cells.indexOf(name);
+    return i >= 0 ? i : fallback;
+  };
+  const itemsMap = new Map<number, number | null>();
+  items.forEach((it, k) => {
+    itemsMap.set(it.item_id, find(itemHeader(it), FIXED + k));
+  });
+  return {
+    rowNo: find(HEADER.rowNo, 0)!,
+    userId: find(HEADER.userId, 1)!,
+    name: find(HEADER.name, 2)!,
+    link: find(HEADER.link, 3)!,
+    // No fallback: an older header has no such column, and reading the first
+    // item's answers as a pick count would be worse than reading nothing.
+    wants: find(HEADER.wants, null),
+    group: find(HEADER.group, layout.groupCol - 1)!,
+    items: itemsMap,
+  };
+}
+
+/** The cell at a 0-based column, as trimmed text; a short row reads as blank. */
+export const cellAt = (row: string[], col: number | null): string =>
+  col === null ? '' : (row[col] ?? '').toString().trim();
+
+/**
+ * Parse an "Anime wanted" cell. Blank means "no opinion" (null): the row keeps
+ * its stored maximum, or gets the default when it is new. Anything else must
+ * be an integer 1..MAX_PICKS.
+ */
+export function parseWants(raw: string): { value: number | null; error: string | null } {
+  const t = raw.trim();
+  if (t === '') return { value: null, error: null };
+  if (!/^\d+$/.test(t) || parseInt(t, 10) < 1 || parseInt(t, 10) > MAX_PICKS) {
+    return { value: null, error: `Anime wanted must be a whole number 1–${MAX_PICKS}, got \`${t}\`.` };
+  }
+  return { value: parseInt(t, 10), error: null };
 }
 
 /** Recommendation cell: the anime picked for this slot. */
@@ -186,6 +270,7 @@ function dataRow(
     s.user_id, // RAW valueInputOption keeps the 18-digit id a string (precision!)
     s.display_name,
     s.list_url,
+    s.max_recos,
     ...items.map((it) => answers[String(it.item_id)] ?? ''),
     s.group_no,
     santa ? santa.display_name : '',
@@ -306,10 +391,18 @@ export async function writeHeader(
   if (event.sheet_gid !== null) {
     const layout = layoutOf(items, 1);
     await addHeaderNotes(env, guild, event.sheet_id, event.sheet_gid, [
-      { colIndex: 1, note: 'Immutable key — do not edit this column.' },
+      {
+        colIndex: 0,
+        note: 'Loop order. During Matching, type new numbers here to reorder (2.5 slots between 2 and 3; the number you type takes that spot), or drag whole rows — then press ✅ Validate. Locked once recommendations start.',
+      },
+      { colIndex: 1, note: 'Immutable key — do not edit this column. To add a participant, add a row with their Discord User ID here (Developer Mode → Copy User ID).' },
+      {
+        colIndex: layout.wantsCol - 1,
+        note: 'How many anime this person asked for (1–3). Editable: set it on a row you add, or change someone\'s maximum (never below the picks they already have).',
+      },
       {
         colIndex: layout.groupCol - 1,
-        note: 'Loop membership — positive integer, blank = 1. Edit to move someone between loops; rows re-sort into contiguous group blocks on Validate. Locked once recommendations start.',
+        note: 'Loop membership — positive integer, blank = 1. Edit to move someone between loops; rows re-sort into contiguous group blocks on Validate. Locked once recommendations start (a row you add still needs one).',
       },
       {
         colIndex: layout.santaCol - 1,
@@ -327,15 +420,23 @@ export async function writeHeader(
   }
 }
 
-/** Read the data block for Validate: array of rows, col B = user id key. */
-export async function readSheetRows(
+/**
+ * Read the header and the data block, for Validate and the roster planner.
+ * The header comes along so the input columns can be located by name — see
+ * `sheetColumns`. Rows are in the sheet's STORED order (what `values.get`
+ * returns), which is the order the bot adopts.
+ */
+export async function readSheetGrid(
   env: Env, guild: GuildRow, event: EventRow, items: FormItem[],
-): Promise<string[][]> {
-  if (!event.sheet_id) return [];
-  // Validate only reads up to the Group column, so the (variable) slot block
-  // beyond it never affects the range's meaning.
+): Promise<{ header: string[]; rows: string[][] }> {
+  if (!event.sheet_id) return { header: [], rows: [] };
+  // Reads up to the widest possible block, so the (variable) slot block
+  // beyond the inputs never affects the range's meaning.
   const layout = layoutOf(items, MAX_PICKS);
-  return valuesGet(env, guild, event.sheet_id, a1(`A2:${colLetter(layout.lastCol)}1000`));
+  const [header = [], ...rows] = await valuesGet(
+    env, guild, event.sheet_id, a1(`A1:${colLetter(layout.lastCol)}1000`),
+  );
+  return { header, rows };
 }
 
 /**

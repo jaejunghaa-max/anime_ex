@@ -20,6 +20,8 @@ import { createSpreadsheet, driveDelete, isConnected, sheetUrl } from '../google
 // yet); anything after it goes through rewriteSheetFromDb.
 import { MAX_ITEMS, SHEET_COLUMNS, rewriteSheet, rewriteSheetFromDb, writeHeader } from '../sheet';
 import { adoptSignupOrder, runValidate, validateReport } from '../validate';
+import { applyRosterPlan, buildRosterPlan, rosterReport } from '../roster';
+import { enqueuePrepare } from '../jobs';
 import {
   dealSizes, epochToZoned, isValidTz, now, randomHex, shuffled, ts, zonedToEpoch,
 } from '../util';
@@ -845,6 +847,101 @@ export async function backMatchingGo(c: HCtx): Promise<Response> {
     await editOriginal(c.env, c.i.token, {
       content: '↩ **Back to Matching** — all picks wiped, assignments unlocked. Old thread cards are stale; fresh missions go out when you press 🎯 Start Recommending again.',
       components: [],
+    });
+  });
+  return respond.deferUpdate();
+}
+
+// ------------------------------------------------------ roster (sheet edits)
+// The sheet is the interface while recommending: delete a row to remove
+// someone, add a row with a Discord User ID to bring someone in, edit "Anime
+// wanted" to change a maximum. [👥 Apply Sheet Edits] shows the diff and
+// what it breaks; the confirm button carries a hash of that plan and the
+// apply re-plans, so a sheet edited in between is reviewed again, never
+// half-applied (roster.ts).
+
+const restoreBtn = () => btn('ax:roster:restore', '↩ Restore the sheet from the bot\'s records');
+
+export async function rosterReview(c: HCtx): Promise<Response> {
+  const e = needState(c, 'RECOMMENDING');
+  if (!e) return stale(c);
+  bg(c, async () => {
+    const { plan, hash } = await buildRosterPlan(c.env, c.guild, e);
+    const report = rosterReport(plan);
+    if (!plan.ok) {
+      await editOriginal(c.env, c.i.token, {
+        content: '',
+        embeds: [embed({ title: '👥 Sheet edits', description: report })],
+        components: [row(restoreBtn(), btn('ax:cancel', 'Close'))],
+      });
+      return;
+    }
+    if (!plan.hasChanges) {
+      // Nothing to apply — but put locked cells back, and re-run the panel
+      // pass if a previous apply left rows waiting on it.
+      if (plan.lockedEdits) await rewriteSheetFromDb(c.env, c.guild, e).catch(() => {});
+      const waiting = await c.env.DB
+        .prepare('SELECT COUNT(*) AS n FROM signups WHERE event_id = ?1 AND reco_card_posted = 0')
+        .bind(e.event_id).first<{ n: number }>();
+      if ((waiting?.n ?? 0) > 0) await enqueuePrepare(c.env, e.event_id, { cards: [], posts: [] });
+      await editOriginal(c.env, c.i.token, {
+        content: '',
+        embeds: [embed({ title: '👥 Sheet edits', description: report })],
+        components: [],
+      });
+      return;
+    }
+    await editOriginal(c.env, c.i.token, {
+      content: '',
+      embeds: [embed({ title: '👥 Apply these sheet edits?', description: report })],
+      components: [row(
+        btn(`ax:roster:go:${hash}`, '👥 Confirm — apply', Style.DANGER),
+        restoreBtn(),
+        btn('ax:cancel', 'Cancel'),
+      )],
+    });
+  });
+  return respond.deferEphemeral();
+}
+
+export async function rosterApplyGo(c: HCtx, hashArg: string): Promise<Response> {
+  const e = needState(c, 'RECOMMENDING');
+  if (!e) return stale(c);
+  bg(c, async () => {
+    const { plan, hash } = await buildRosterPlan(c.env, c.guild, e);
+    if (!plan.ok || !plan.hasChanges || hash !== hashArg) {
+      await editOriginal(c.env, c.i.token, {
+        content: '↻ The sheet changed since you reviewed it — press **👥 Apply Sheet Edits** again to review the current edits.',
+        embeds: [], components: [],
+      });
+      return;
+    }
+    const done = await applyRosterPlan(c.env, c.cfg, c.guild, e, plan);
+    await repaint(c);
+    const parts = [
+      done.removed ? `removed **${done.removed}**` : '',
+      done.added ? `added **${done.added}**` : '',
+      done.wants ? `changed **${done.wants}** maximum${done.wants > 1 ? 's' : ''}` : '',
+    ].filter(Boolean).join(', ');
+    await editOriginal(c.env, c.i.token, {
+      content:
+        `👥 **Applied** — ${parts}. The sheet is rewritten; pick cards, notices and thread panels ` +
+        `update over the next ~${done.ticks} minute(s) (longer if other events are running).`,
+      embeds: [], components: [],
+    });
+  });
+  return respond.deferUpdate();
+}
+
+/** [↩ Restore] — put the sheet back exactly as the bot knows the roster. */
+export async function rosterRestore(c: HCtx): Promise<Response> {
+  const e = needState(c, 'RECOMMENDING');
+  if (!e) return stale(c);
+  bg(c, async () => {
+    await rewriteSheetFromDb(c.env, c.guild, e);
+    await editOriginal(c.env, c.i.token, {
+      content: '↩ Sheet restored from the bot\'s records — every row is back as the bot knows it.',
+      embeds: [], components: [],
     });
   });
   return respond.deferUpdate();

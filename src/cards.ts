@@ -35,6 +35,22 @@ const statusTag = (r: RecoRow, whose: 'theirs' | 'mine'): string =>
     : r.status === 'FINAL' ? 'approved 😊'
     : whose === 'mine' ? 'waiting for your reply ⏳' : 'waiting for their reply ⏳';
 
+/** Discord block quote — each line prefixed, so the note's own markdown
+ *  cannot spill into the surrounding text. */
+const quoteBlock = (text: string): string =>
+  text.split('\n').map((l) => `> ${l}`).join('\n');
+
+/**
+ * The Santa's note on the panels: one quoted line under its pick, trimmed to
+ * `max` (the pick card and the reveal carry more of it). Empty when unset.
+ */
+export const noteLine = (note: string | null, max: number): string =>
+  note ? `\n> 💬 ${truncate(note.replace(/\s*\n+\s*/g, ' ').trim(), max)}` : '';
+
+/** A pick bullet with its note, shared by both status-panel lists. */
+const pickBullet = (r: RecoRow, whose: 'theirs' | 'mine'): string =>
+  `• ${animeLabel(r)} — ${statusTag(r, whose)}${noteLine(r.note, 120)}`;
+
 // Discord caps an embed description at 4096. The giftee's form answers are the
 // only unbounded part (free text, up to eight items), so when the panel would
 // overflow it is the answers that get trimmed — never the reader's own section.
@@ -83,7 +99,7 @@ export function statusPanel(
   const missionTail = [
     `🎯 **Your recommendations** (${approvedForThem} approved / ${giftee.max_recos} at most)`,
     sent.length
-      ? sent.map((r) => `• ${animeLabel(r)} — ${statusTag(r, 'theirs')}`).join('\n')
+      ? sent.map((r) => pickBullet(r, 'theirs')).join('\n')
       : '*none sent yet*',
     `*They don't know it's you — identities stay secret until the reveal.* 🤫`,
   ].join('\n');
@@ -92,7 +108,7 @@ export function statusPanel(
     '**2. Approve anime you want to review**',
     `🎁 **Recommendations you got** (${finalRecos(myRecos).length} approved / ${me.max_recos} at most)`,
     mine.length
-      ? mine.map((r) => `• ${animeLabel(r)} — ${statusTag(r, 'mine')}`).join('\n')
+      ? mine.map((r) => pickBullet(r, 'mine')).join('\n')
       : '*nothing yet — your Secret Santa is still choosing*',
     `**${declinesLeft}** Sorry😞${declinesLeft === 1 ? '' : 's'} left`,
   ].join('\n');
@@ -134,7 +150,9 @@ export function recoCard(
       title: `🎁 ${animeLabel(reco)}`,
       description:
         `${animeLine(reco)}\n` +
-        `Chosen just for you — *who picked it stays secret until the reveal.*\n\n${choiceLine}` +
+        `Chosen just for you — *who picked it stays secret until the reveal.*\n` +
+        (reco.note ? `\n💬 **A note from your Secret Santa:**\n${quoteBlock(truncate(reco.note, 500))}\n` : '') +
+        `\n${choiceLine}` +
         (event.reco_deadline ? `\n⏰ Reply by ${ts(event.reco_deadline)} (${ts(event.reco_deadline, 'R')}).` : ''),
       image: reco.image ?? undefined,
     })],
@@ -184,8 +202,7 @@ export function assignmentHeader(
         title: '🎬 Your anime',
         description:
           `Below ${plural ? 'are' : 'is'} picked for you by your Secret Santa — *revealed at the end.*\n` +
-          `Watch the **full season**${plural ? ' of each' : ''}, then write your review${plural ? 's' : ''}.\n` +
-          `*Don't share your review${plural ? 's' : ''} until the deadline.*`,
+          `Watch the **full season**${plural ? ' of each' : ''}, then write your review${plural ? 's' : ''}.`,
         fields: [{
           name: '⏰ Review deadline',
           value: `${ts(deadline)} (${ts(deadline, 'R')})`,
@@ -239,7 +256,7 @@ export function revealCard(
       description:
         `**${santa.display_name}** (<@${santa.user_id}>) was your Secret Santa. ` +
         `They picked the anime for you.\n` +
-        `${mine.map((r) => `• **${animeLabel(r)}**`).join('\n') || '• —'}\n\n` +
+        `${mine.map((r) => `• **${animeLabel(r)}**${noteLine(r.note, 300)}`).join('\n') || '• —'}\n\n` +
         `**${myGiftee.display_name}** (<@${myGiftee.user_id}>) appreciated your pick${theirs.length > 1 ? 's' : ''}.\n` +
         `${theirs.map((r) => ratingLine(myGiftee, r)).join('\n') || '• —'}`,
     })],

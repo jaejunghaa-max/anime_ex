@@ -4,10 +4,10 @@
 // safe and a redeploy mid-job loses nothing. The dispatcher never gives up; it
 // retries every tick and surfaces last_error on the panel after 5 failures.
 
-import type { Cfg, Env, EventRow, GuildRow, JobRow, RecoRow, SignupRow } from './types';
+import type { Cfg, Env, EventRow, GuildRow, JobRow, PrepareCleanup, RecoRow, SignupRow } from './types';
 import {
-  addThreadMember, createPrivateThread, deleteChannel, deleteMessage, DiscordApiError, embed,
-  postMessage,
+  addThreadMember, createPrivateThread, deleteChannel, deleteMessage, DiscordApiError, editMessage,
+  embed, postMessage,
 } from './discord';
 import { activeRecos, getItems, loadRecos, orderedSignups, recosOf, transition } from './db';
 import { animeCard, assignmentHeader, ratingLine, revealCard, statusPanel } from './cards';
@@ -127,12 +127,133 @@ async function ensureThread(env: Env, guild: GuildRow, s: SignupRow): Promise<st
 }
 
 // ---------------------------------------------------------------- prepare
-// MATCHING → PREPARING → RECOMMENDING. Per unit: create the private thread
-// (threads now exist for the whole recommending phase, so approvals and
-// declines can ping people) and post the Santa task card — who the
-// participant recommends for, their list link, and the Recommend button.
+// MATCHING → PREPARING → RECOMMENDING, and the roster edits made during
+// RECOMMENDING (roster.ts). Per unit: create the private thread (threads
+// exist for the whole recommending phase, so approvals and declines can ping
+// people) and post the status panel — who the participant recommends for,
+// their list link, and the Recommend button — or, when the panel already
+// exists and a roster edit made it stale (reco_card_posted reset to 0),
+// refresh it in place. A roster edit also hands over Discord cleanup in the
+// payload (stale pick cards, one-line notices), drained ahead of the panels.
+
+export function parseCleanup(payloadJson: string): PrepareCleanup {
+  try {
+    const v = (JSON.parse(payloadJson || '{}') as { cleanup?: Partial<PrepareCleanup> }).cleanup ?? {};
+    return {
+      cards: Array.isArray(v.cards)
+        ? v.cards.filter((c) => !!c && typeof c.ch === 'string' && typeof c.id === 'string') : [],
+      posts: Array.isArray(v.posts)
+        ? v.posts.filter((x) => !!x && typeof x.ch === 'string' && typeof x.content === 'string') : [],
+    };
+  } catch {
+    return { cards: [], posts: [] };
+  }
+}
+
+export const cleanupSize = (c: PrepareCleanup): number => c.cards.length + c.posts.length;
+
+/**
+ * Change a job's payload under an optimistic check, so a handler appending
+ * cleanup items and a tick removing the ones it processed can never overwrite
+ * each other. `mutate` runs on the payload as currently stored.
+ */
+export async function updateJobPayload(
+  env: Env, jobId: number, mutate: (current: Record<string, unknown>) => Record<string, unknown>,
+): Promise<boolean> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const row = await env.DB.prepare('SELECT payload_json FROM jobs WHERE id = ?1')
+      .bind(jobId).first<{ payload_json: string }>();
+    if (!row) return false;
+    let current: Record<string, unknown> = {};
+    try {
+      current = JSON.parse(row.payload_json || '{}') as Record<string, unknown>;
+    } catch {
+      current = {};
+    }
+    const res = await env.DB
+      .prepare('UPDATE jobs SET payload_json = ?1 WHERE id = ?2 AND payload_json = ?3')
+      .bind(JSON.stringify(mutate(current)), jobId, row.payload_json).run();
+    if ((res.meta.changes ?? 0) > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Queue a prepare job carrying roster-edit cleanup — or, when one is already
+ * active (a second edit within a minute or two), fold the new items into it.
+ * The partial unique index on active jobs is what tells the two cases apart.
+ */
+export async function enqueuePrepare(env: Env, eventId: number, cleanup: PrepareCleanup): Promise<void> {
+  try {
+    await env.DB.prepare(
+      "INSERT INTO jobs (event_id, kind, payload_json, created_at) VALUES (?1, 'prepare', ?2, ?3)",
+    ).bind(eventId, JSON.stringify({ cleanup }), now()).run();
+    return;
+  } catch {
+    /* an active prepare job exists — merge below */
+  }
+  const active = await env.DB
+    .prepare("SELECT id FROM jobs WHERE event_id = ?1 AND kind = 'prepare' AND done_at IS NULL")
+    .bind(eventId).first<{ id: number }>();
+  if (!active) throw new Error('the prepare job could not be queued');
+  const merged = await updateJobPayload(env, active.id, (current) => {
+    const have = parseCleanup(JSON.stringify(current));
+    return {
+      ...current,
+      cleanup: { cards: [...have.cards, ...cleanup.cards], posts: [...have.posts, ...cleanup.posts] },
+    };
+  });
+  if (!merged) throw new Error('the prepare job payload could not be updated');
+}
 
 async function prepareTick(env: Env, cfg: Cfg, guild: GuildRow, event: EventRow, job: JobRow): Promise<void> {
+  // Phase 0 — cleanup handed over by a roster edit. Each item is one
+  // subrequest; JOB_BATCH of them per tick.
+  const cleanup = parseCleanup(job.payload_json);
+  if (cleanupSize(cleanup) > 0) {
+    const gone = (e: unknown) => e instanceof DiscordApiError && (e.status === 404 || e.status === 403);
+    const doneCards = new Set<string>();
+    const donePosts = new Set<string>();
+    let budget = cfg.jobBatch;
+    for (const c of cleanup.cards) {
+      if (budget-- <= 0) break;
+      await deleteMessage(env, c.ch, c.id).catch((e) => {
+        if (!gone(e)) throw e;
+      });
+      doneCards.add(`${c.ch}/${c.id}`);
+    }
+    for (const x of cleanup.posts) {
+      if (budget-- <= 0) break;
+      await postMessage(env, x.ch, { content: x.content }).catch((e) => {
+        if (!gone(e)) throw e;
+        console.error(`roster notice skipped — thread ${x.ch} is gone`, e);
+      });
+      donePosts.add(`${x.ch}\n${x.content}`);
+    }
+    // Strike what was processed from whatever the payload holds NOW — a
+    // handler may have appended more while this tick ran.
+    await updateJobPayload(env, job.id, (current) => {
+      const have = parseCleanup(JSON.stringify(current));
+      return {
+        ...current,
+        cleanup: {
+          cards: have.cards.filter((c) => !doneCards.has(`${c.ch}/${c.id}`)),
+          posts: have.posts.filter((x) => !donePosts.has(`${x.ch}\n${x.content}`)),
+        },
+      };
+    });
+    await repaintPanels(env, cfg, guild.guild_id);
+    return;
+  }
+
+  // The panel pass belongs to the recommending phase. A roster edit's job
+  // that outlives it (↩ Back to Matching, 🚀 Launch) is done once its cleanup
+  // is — the next phase posts its own thread messages.
+  if (event.state !== 'PREPARING' && event.state !== 'RECOMMENDING') {
+    await markDone(env, job);
+    return;
+  }
+
   const all = await orderedSignups(env, event.event_id);
   const loops = buildLoops(all.map((s) => s.group_no));
   const pending = all
@@ -143,6 +264,7 @@ async function prepareTick(env: Env, cfg: Cfg, guild: GuildRow, event: EventRow,
   if (pending.length === 0) {
     await transition(env, event.event_id, 'PREPARING', 'RECOMMENDING');
     await markDone(env, job);
+    await healSheet(env, guild, event);
     await repaintPanels(env, cfg, guild.guild_id);
     return;
   }
@@ -154,13 +276,27 @@ async function prepareTick(env: Env, cfg: Cfg, guild: GuildRow, event: EventRow,
     // giftee = the row this participant recommends for (previous row in the loop).
     const giftee = all[loops.recipient[idx]!]!;
     const threadId = await ensureThread(env, guild, s);
-    // One consolidated status panel per thread, edited in place from here on.
-    const msg = await postMessage(env, threadId, statusPanel(
+    const payload = statusPanel(
       event, s, giftee, items, recosOf(recos, giftee.signup_id), recosOf(recos, s.signup_id),
-    ));
+    );
+    // One consolidated status panel per thread, edited in place from here on.
+    // After a roster edit the panel already exists and is merely stale, so it
+    // is refreshed where it is; one that someone deleted is re-posted.
+    let msgId = s.mission_msg_id;
+    if (msgId) {
+      const stillThere = await editMessage(env, threadId, msgId, payload).then(
+        () => true,
+        (e: unknown) => {
+          if (e instanceof DiscordApiError && e.status === 404) return false;
+          throw e;
+        },
+      );
+      if (!stillThere) msgId = null;
+    }
+    if (!msgId) msgId = (await postMessage(env, threadId, payload)).id;
     stmts.push(env.DB.prepare(
       'UPDATE signups SET reco_card_posted = 1, mission_msg_id = ?1, updated_at = ?2 WHERE signup_id = ?3',
-    ).bind(msg.id, now(), s.signup_id));
+    ).bind(msgId, now(), s.signup_id));
   }
   await env.DB.batch(stmts);
 
@@ -170,6 +306,9 @@ async function prepareTick(env: Env, cfg: Cfg, guild: GuildRow, event: EventRow,
   if ((left?.n ?? 0) === 0) {
     await transition(env, event.event_id, 'PREPARING', 'RECOMMENDING');
     await markDone(env, job);
+    // A roster edit moved rows around, and a pick written mid-edit may have
+    // landed on the wrong row — one full rewrite settles the sheet.
+    await healSheet(env, guild, event);
   }
   await repaintPanels(env, cfg, guild.guild_id); // PREPARING panel counts up
 }

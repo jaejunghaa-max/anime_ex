@@ -118,6 +118,12 @@ async function recoCtxOf(c: HCtx): Promise<RecoCtx | Response> {
 const candLabel = (a: { title: string; year?: number | null }) =>
   `${a.title}${a.year ? ` (${a.year})` : ''}`;
 
+/** A giftee just added by a roster edit has no thread until the prepare job
+ *  makes one — and the pick card with its buttons can only live there. */
+const threadPending = (giftee: SignupRow): Response => respond.ephemeral({
+  content: `⏳ **${giftee.display_name}**'s private thread is still being set up — try again in a minute.`,
+});
+
 /**
  * Re-render one participant's consolidated status panel in their thread.
  * Best-effort: a missing thread or deleted panel never breaks the action.
@@ -164,6 +170,7 @@ export async function recoOpen(c: HCtx, ownerArg: string): Promise<Response> {
         : `✅ **${giftee.display_name}** has all **${giftee.max_recos}** anime they asked for. Mission complete!`,
     });
   }
+  if (!giftee.thread_id) return threadPending(giftee);
   const draft = await loadDraft(c, e.event_id);
   return respond.modal('axm:reco_kw', `Pick for ${truncate(giftee.display_name, 25)}`, [
     modalText('kw', 'Anime title keyword (English or Japanese)', {
@@ -275,7 +282,7 @@ export async function recoPick(c: HCtx): Promise<Response> {
   }
   await saveDraft(c, e.event_id, { ...draft, step: 'R_PICKED', chosen_json: JSON.stringify(chosen) });
   return respond.update({
-    content: `Send this pick to **${giftee.display_name}**?`,
+    content: `Send this pick to **${giftee.display_name}**? *(You can add a note for them on the next step.)*`,
     embeds: [embed({
       // No title url — the title stays plain; [MAL] lives in the body.
       title: candLabel(chosen),
@@ -304,11 +311,27 @@ export async function recoAgain(c: HCtx): Promise<Response> {
   ]);
 }
 
-/** [📨 Send] → insert the pick → card in the giftee's thread → panels. */
+/**
+ * A Santa's note, as typed into the Send modal: control characters out,
+ * newlines kept (the pick card quotes it line by line), capped, empty → null.
+ */
+export function cleanNote(raw: string): string | null {
+  const t = raw
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
+    .trim();
+  return t ? t.slice(0, 500) : null;
+}
+
+/**
+ * [📨 Send] → the note modal. Every guard runs here, before the modal, since
+ * a modal has to be the immediate response and a failed guard is answered by
+ * updating the wizard card instead.
+ */
 export async function recoSend(c: HCtx): Promise<Response> {
   const ctx = await recoCtxOf(c);
   if (ctx instanceof Response) return ctx;
-  const { e, me, giftee, gifteeRecos } = ctx;
+  const { e, giftee, gifteeRecos } = ctx;
   const draft = await loadDraft(c, e.event_id);
   const chosen = parseJson<AnimeCandidate | null>(draft?.chosen_json ?? null, null);
   if (!draft || !chosen) {
@@ -327,6 +350,45 @@ export async function recoSend(c: HCtx): Promise<Response> {
       embeds: [], components: [],
     });
   }
+  return respond.modal('axm:reco_send', `Send to ${truncate(giftee.display_name, 36)}`, [
+    modalText('note', 'A note for them (optional)', {
+      required: false, paragraph: true, max: 500,
+      placeholder: 'Why this one? Anything to know going in? They see it with the pick — anonymously.',
+      description: `Sending ${truncate(candLabel(chosen), 70)} — leave blank to send without a note`,
+    }),
+  ]);
+}
+
+/** Note modal submit → insert the pick → card in the giftee's thread → panels. */
+export async function recoSendSubmit(c: HCtx): Promise<Response> {
+  const ctx = await recoCtxOf(c);
+  if (ctx instanceof Response) return ctx;
+  const { e, me, giftee, gifteeRecos } = ctx;
+  const draft = await loadDraft(c, e.event_id);
+  const chosen = parseJson<AnimeCandidate | null>(draft?.chosen_json ?? null, null);
+  // The modal was opened from the wizard's ephemeral card → update it in
+  // place; anything else (a stale modal) → a fresh ephemeral.
+  const fromEphemeral = ((c.i.message?.flags ?? 0) & 64) !== 0;
+  const reply = (payload: Record<string, unknown>) =>
+    (fromEphemeral ? respond.update(payload) : respond.ephemeral(payload));
+  if (!draft || !chosen) {
+    return reply({ content: '⏳ This wizard expired — press **🎯 Recommend an anime** to start again.', embeds: [], components: [] });
+  }
+  const dupe = duplicateReason(giftee, gifteeRecos, chosen.mal_id);
+  if (dupe) {
+    return reply({
+      content: dupe, embeds: [],
+      components: [row(btn('ax:reco_again', '🔍 Search again', Style.PRIMARY))],
+    });
+  }
+  if (picksLeft(giftee, gifteeRecos) <= 0) {
+    return reply({
+      content: `↻ **${giftee.display_name}** already has all **${giftee.max_recos}** picks — nothing sent.`,
+      embeds: [], components: [],
+    });
+  }
+  if (!giftee.thread_id) return threadPending(giftee);
+  const note = cleanNote(modalFields(c.i.data?.components).get('note') ?? '');
   const slot = Math.max(0, ...gifteeRecos.map((r) => r.slot)) + 1;
   bg(c, async () => {
     // The count guard is re-checked inside the write window by re-reading the
@@ -346,12 +408,12 @@ export async function recoSend(c: HCtx): Promise<Response> {
     try {
       inserted = await c.env.DB.prepare(
         `INSERT INTO recos (event_id, signup_id, slot, mal_id, title, title_en, year, type,
-           episodes, url, image, status, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'PENDING', ?12, ?12)
+           episodes, url, image, note, status, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'PENDING', ?13, ?13)
          RETURNING *`,
       ).bind(
         e.event_id, giftee.signup_id, slot, chosen.mal_id, chosen.title, chosen.title_en,
-        chosen.year, chosen.type, chosen.episodes, chosen.url, chosen.image, now(),
+        chosen.year, chosen.type, chosen.episodes, chosen.url, chosen.image, note, now(),
       ).first<RecoRow>();
     } catch {
       await editOriginal(c.env, c.i.token, {
@@ -363,19 +425,15 @@ export async function recoSend(c: HCtx): Promise<Response> {
     await deleteDraft(c, e.event_id);
 
     let deliveryNote = '';
-    if (giftee.thread_id) {
-      const msg = await postMessage(c.env, giftee.thread_id, recoCard(e, giftee, inserted))
-        .catch((err) => {
-          console.error('reco card post failed', err);
-          deliveryNote = '\n⚠ Couldn\'t reach their thread — let your event manager know.';
-          return null;
-        });
-      if (msg) {
-        await c.env.DB.prepare('UPDATE recos SET msg_id = ?1 WHERE reco_id = ?2')
-          .bind(msg.id, inserted.reco_id).run();
-      }
-    } else {
-      deliveryNote = '\n⚠ They have no thread — let your event manager know.';
+    const msg = await postMessage(c.env, giftee.thread_id!, recoCard(e, giftee, inserted))
+      .catch((err) => {
+        console.error('reco card post failed', err);
+        deliveryNote = '\n⚠ Couldn\'t reach their thread — let your event manager know.';
+        return null;
+      });
+    if (msg) {
+      await c.env.DB.prepare('UPDATE recos SET msg_id = ?1 WHERE reco_id = ?2')
+        .bind(msg.id, inserted.reco_id).run();
     }
     const items = await getItems(c.env, e.event_id);
     await writeRecoCells(c.env, c.guild, e, items, giftee).catch((err) => {
@@ -385,16 +443,22 @@ export async function recoSend(c: HCtx): Promise<Response> {
     await refreshPanel(c, e, giftee.signup_id);
     await milestoneRepaint(c, e);
     await editOriginal(c.env, c.i.token, {
-      content: `📨 Sent **${candLabel(chosen)}** to **${giftee.display_name}**!${deliveryNote}`,
+      content: `📨 Sent **${candLabel(chosen)}** to **${giftee.display_name}**${note ? ' with your note' : ''}!${deliveryNote}`,
       embeds: [], components: [],
     });
   });
-  return respond.deferUpdate();
+  return fromEphemeral ? respond.deferUpdate() : respond.deferEphemeral();
 }
 
 // ------------------------------------------------------- approve / decline
 
-const findReco = (rows: RecoRow[], arg: string): RecoRow | undefined => {
+/**
+ * The pick a card button names. Only a pre-v5 button (no id) falls back to
+ * the first pending pick: a button whose pick is gone — cleared by a roster
+ * edit or ↩ Back to Matching — must not act on whatever is pending now.
+ */
+const targetReco = (rows: RecoRow[], arg: string): RecoRow | undefined => {
+  if (!arg) return pendingRecos(rows)[0];
   const id = Number(arg);
   return Number.isFinite(id) && id > 0 ? rows.find((r) => r.reco_id === id) : undefined;
 };
@@ -407,7 +471,7 @@ export async function recoApprove(c: HCtx, ownerArg: string, recoArg: string): P
   const ctx = await recoCtxOf(c);
   if (ctx instanceof Response) return ctx;
   const { e, me, santa, myRecos } = ctx;
-  const target = findReco(myRecos, recoArg) ?? pendingRecos(myRecos)[0];
+  const target = targetReco(myRecos, recoArg);
   if (!target || target.status !== 'PENDING') {
     return respond.ephemeral({ content: '↻ That pick is no longer waiting for a reply.' });
   }
@@ -564,7 +628,7 @@ export async function recoDecline(c: HCtx, ownerArg: string, recoArg: string): P
   if (me.declines_used >= e.max_declines) {
     return respond.ephemeral({ content: '🔒 You have no Sorry😞s left — you can\'t send this one back.' });
   }
-  const target = findReco(myRecos, recoArg) ?? pendingRecos(myRecos)[0];
+  const target = targetReco(myRecos, recoArg);
   if (!target || target.status === 'DECLINED') {
     return respond.ephemeral({ content: '↻ That pick is no longer yours to decline.' });
   }
@@ -600,7 +664,7 @@ export async function recoUndoPick(c: HCtx, ownerArg: string): Promise<Response>
   if (owned) return owned;
   const ctx = await recoCtxOf(c);
   if (ctx instanceof Response) return ctx;
-  const target = findReco(ctx.myRecos, c.i.data?.values?.[0] ?? '');
+  const target = targetReco(ctx.myRecos, c.i.data?.values?.[0] ?? '');
   if (!target || target.status !== 'FINAL') {
     return respond.update({ content: '↻ That pick already moved on.', components: [] });
   }

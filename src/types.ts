@@ -146,6 +146,8 @@ export interface RecoRow {
   score: number | null;
   /** The pick card in the giftee's thread, so it can be updated/removed. */
   msg_id: string | null;
+  /** v7.2: the Santa's note sent along with the pick (≤ 500 chars). */
+  note: string | null;
   // v6: every accepted anime gets its own review doc.
   doc_id: string | null;
   doc_url: string | null;
@@ -203,6 +205,18 @@ export interface SignupRow {
 }
 
 export type JobKind = 'prepare' | 'launch' | 'close' | 'sync' | 'finish';
+
+/**
+ * Discord side effects a roster edit (kick/add during RECOMMENDING) hands to
+ * the prepare job, in its payload_json: pick cards that no longer mean
+ * anything, and one-line notices for the people whose assignment changed.
+ * Drained JOB_BATCH items per tick, ahead of the panel pass (§13.1: fan-out
+ * never runs inline).
+ */
+export interface PrepareCleanup {
+  cards: Array<{ ch: string; id: string }>;
+  posts: Array<{ ch: string; content: string }>;
+}
 
 export interface JobRow {
   id: number;
@@ -269,6 +283,12 @@ export interface DMember {
   nick?: string | null;
   roles: string[];
   permissions: string;
+}
+
+/** REST `Get Guild Member` — what a sheet-added row is resolved against. */
+export interface GuildMember {
+  user: DUser & { bot?: boolean };
+  nick?: string | null;
 }
 
 export interface Interaction {

@@ -1,7 +1,7 @@
 // Discord REST v10 client + interaction-response and component builders.
 // Raw fetch (spec §2.4); handlers only ever build small JSON payloads.
 
-import type { Env } from './types';
+import type { Env, GuildMember } from './types';
 import { RT, EPHEMERAL } from './types';
 import { sleep, truncate } from './util';
 
@@ -247,6 +247,23 @@ export function addThreadMember(env: Env, threadId: string, userId: string): Pro
 
 export function deleteChannel(env: Env, channelId: string): Promise<void> {
   return dapi(env, 'DELETE', `/channels/${channelId}`);
+}
+
+/**
+ * Look a member up by id — how a row the manager adds to the sheet becomes a
+ * participant. null when there is no such member (404; a well-formed id that
+ * belongs to nobody here). Needs no privileged intent: this is REST, not the
+ * gateway's member list.
+ */
+export async function getGuildMember(env: Env, guildId: string, userId: string): Promise<GuildMember | null> {
+  try {
+    return await dapi<GuildMember>(env, 'GET', `/guilds/${guildId}/members/${userId}`);
+  } catch (e) {
+    // 404 = no such member. 400 = the id itself is not a snowflake Discord
+    // accepts; for a value typed into a sheet cell that is the same answer.
+    if (e instanceof DiscordApiError && (e.status === 404 || e.status === 400)) return null;
+    throw e;
+  }
 }
 
 /** DM mirror (§10.2): create-or-get the DM channel. */

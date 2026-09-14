@@ -19,7 +19,7 @@ const PARTICIPANT_ACTIONS = new Set([
   'reco', 'reco_pick', 'reco_again', 'reco_send', 'reco_ok', 'reco_no',
   'reco_undo', 'reco_undo_pick',
 ]);
-const PARTICIPANT_MODALS = new Set(['signup_a', 'signup_b', 'score', 'reco_kw']);
+const PARTICIPANT_MODALS = new Set(['signup_a', 'signup_b', 'score', 'reco_kw', 'reco_send']);
 
 export async function routeInteraction(
   env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction,
@@ -90,6 +90,7 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
       case 'signup_b': return su.signupModalB(c);
       case 'score': return su.rateSubmit(c);
       case 'reco_kw': return reco.recoModalKw(c);
+      case 'reco_send': return reco.recoSendSubmit(c);
       default: return stale(c, 'This form is from an older version.');
     }
   }
@@ -123,6 +124,10 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
     case 'reco_start': return arg === 'go' ? mgr.recoStartGo(c) : mgr.recoStartModal(c);
     // RECOMMENDING (manager)
     case 'back_matching': return arg === 'go' ? mgr.backMatchingGo(c) : mgr.backMatching(c);
+    case 'roster':
+      return arg === 'go' ? mgr.rosterApplyGo(c, arg2)
+        : arg === 'restore' ? mgr.rosterRestore(c)
+        : mgr.rosterReview(c);
     case 'launch': return arg === 'go' ? mgr.launchGo(c) : mgr.launchModal(c);
     // RUNNING / RECOMMENDING (manager)
     case 'refresh': return mgr.refreshStatus(c);

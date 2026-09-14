@@ -5,12 +5,15 @@ import {
 } from '../src/util';
 import { dice, fromMalOfficial, normalizeQuery, rankCandidates, type AnimeCandidate } from '../src/mal';
 import {
-  a1, colLetter, declinesLeftCell, headerRow, layoutOf, MAX_ITEMS, MAX_PICKS, recoCell,
-  recoStatusCell, SHEET_COLUMNS, sheetSlots, slotCol,
+  a1, colLetter, declinesLeftCell, headerRow, layoutOf, MAX_ITEMS, MAX_PICKS, parseWants, recoCell,
+  recoStatusCell, SHEET_COLUMNS, sheetColumns, sheetSlots, slotCol,
 } from '../src/sheet';
-import { activeRecos, declinedRecos, finalRecos, pendingRecos, picksLeft } from '../src/db';
-import { animeCard, assignmentHeader, revealCard, statusPanel } from '../src/cards';
-import { parseGroupCells, validateReport } from '../src/validate';
+import { activeRecos, declinedRecos, finalRecos, pendingRecos, picksLeft, type RecoMap } from '../src/db';
+import { animeCard, assignmentHeader, recoCard, revealCard, statusPanel } from '../src/cards';
+import { parseGroupCells, sheetOrder, validateReport } from '../src/validate';
+import { planRoster, planSignature, rosterReport, type RosterSheetRow } from '../src/roster';
+import { cleanNote } from '../src/handlers/reco';
+import { parseCleanup } from '../src/jobs';
 import { modalFields } from '../src/types';
 import type { EventRow, FormItem, RecoRow, SignupRow } from '../src/types';
 
@@ -197,8 +200,9 @@ describe('sheet layout (§8.3)', () => {
     expect(h[0]).toBe('Row #');
     expect(h[1]).toContain('User ID');
     expect(h[3]).toBe('MAL/AniList');    // v3: one list-link column replaces Anime + MAL
-    expect(h[4]).toBe('Genre');          // visible → no lock
-    expect(h[5]).toBe('Why 🔒');         // hidden → lock suffix
+    expect(h[4]).toBe('Anime wanted');   // v7.2: the pick maximum, editable
+    expect(h[5]).toBe('Genre');          // visible → no lock
+    expect(h[6]).toBe('Why 🔒');         // hidden → lock suffix
     const layout = layoutOf(items);
     expect(h[layout.groupCol - 1]).toBe('Group');       // manager-editable (rev. 3)
     expect(h[layout.santaCol - 1]).toBe('Secret Santa');
@@ -209,7 +213,8 @@ describe('sheet layout (§8.3)', () => {
     expect(h[layout.lengthCol - 1]).toBe('Review Length');
     expect(h).not.toContain('Anime');
     expect(h).not.toContain('Given Anime');
-    expect(layout.groupCol).toBe(7);     // A-D fixed + 2 items + Group
+    expect(layout.wantsCol).toBe(5);
+    expect(layout.groupCol).toBe(8);     // A-E fixed + 2 items + Group
     expect(h).toHaveLength(layout.lastCol);
   });
   it('every slot carries its own review doc columns (v6)', () => {
@@ -246,7 +251,7 @@ describe('per-participant pick maxima (v5)', () => {
   const reco = (over: Partial<RecoRow>): RecoRow => ({
     reco_id: 1, event_id: 1, signup_id: 1, slot: 1, mal_id: 1, title: 'X', title_en: null,
     year: 2020, type: 'TV', episodes: 12, url: null, image: null, status: 'PENDING',
-    final_via: null, score: null, msg_id: null, doc_id: null, doc_url: null, perm_id: null,
+    final_via: null, score: null, msg_id: null, note: null, doc_id: null, doc_url: null, perm_id: null,
     template_chars: 0, doc_missing: 0, doc_readonly: 0, wrote: 0, char_count: 0,
     last_edited: null, synced_at: null, created_at: 0, updated_at: 0, ...over,
   });
@@ -277,7 +282,7 @@ describe('thread cards (v6: one embed, one review doc per anime)', () => {
   const reco = (over: Partial<RecoRow>): RecoRow => ({
     reco_id: 1, event_id: 1, signup_id: 1, slot: 1, mal_id: 1, title: 'X', title_en: null,
     year: 2020, type: 'TV', episodes: 12, url: null, image: null, status: 'FINAL',
-    final_via: 'APPROVED', score: null, msg_id: null, doc_id: null, doc_url: null, perm_id: null,
+    final_via: 'APPROVED', score: null, msg_id: null, note: null, doc_id: null, doc_url: null, perm_id: null,
     template_chars: 0, doc_missing: 0, doc_readonly: 0, wrote: 0, char_count: 0,
     last_edited: null, synced_at: null, created_at: 0, updated_at: 0, ...over,
   });
@@ -378,8 +383,31 @@ describe('thread cards (v6: one embed, one review doc per anime)', () => {
     expect(one.embeds[0]!.description).toContain('• **Kaiba (2020)**');
     expect(many.embeds[0]!.description).toContain('• **Kaiba (2020)**\n• **Dandadan (2020)**');
     expect(one.embeds[1]!.title).toBe('🎬 Your anime');
+    expect(one.embeds[1]!.description).not.toMatch(/share your review/i);
+    expect(many.embeds[1]!.description).not.toMatch(/share your review/i);
     // No buttons on the header — they live on each anime's own panel.
     expect((one as { components?: unknown }).components).toBeUndefined();
+  });
+
+  it('carries the Santa note on the pick card, both panel lists and the reveal', () => {
+    const noted = reco({
+      reco_id: 9, signup_id: 1, title: 'Kaiba', status: 'PENDING', final_via: null,
+      note: 'Start with **episode 3**\nthe first two are setup',
+    });
+    const card = recoCard(event, me, noted) as { embeds: Array<{ description: string }> };
+    // Full text, quoted line by line so its own markdown stays inside the quote.
+    expect(card.embeds[0]!.description).toContain('💬 **A note from your Secret Santa:**');
+    expect(card.embeds[0]!.description).toContain('> Start with **episode 3**\n> the first two are setup');
+    // The panel keeps one line per pick; the reader's own list and the Santa's.
+    const panel = statusPanel(event, me, giftee, [], [noted], [noted]) as Panel;
+    const d = panel.embeds[0]!.description;
+    expect(d.match(/> 💬 Start with \*\*episode 3\*\* the first two are setup/g)).toHaveLength(2);
+    const plain = statusPanel(event, me, giftee, [], [], [reco({ reco_id: 9, signup_id: 1 })]) as Panel;
+    expect(plain.embeds[0]!.description).not.toContain('💬');
+    // The reveal shows the notes under the anime the reader received.
+    const reveal = revealCard(me, signup({ signup_id: 3, user_id: 'u3', display_name: 'C' }),
+      giftee, [noted], []) as { embeds: Array<{ description: string }> };
+    expect(reveal.embeds[0]!.description).toContain('• **Kaiba (2020)**\n> 💬 Start with');
   });
 
   it('each anime panel carries its own Review + Rate buttons', () => {
@@ -487,11 +515,11 @@ describe('the Sorry😞s-left column (the decline count has no other home)', () 
 
   it('sits after Secret Santa, so Validate reads the same Group column as before', () => {
     const layout = layoutOf(items, 2);
-    // A Row#, B User ID, C Display name, D MAL/AniList, E Genre, F Group, G Santa …
-    expect(layout.groupCol).toBe(6);
-    expect(layout.santaCol).toBe(7);
-    expect(layout.declinesCol).toBe(8);
-    expect(layout.recoCol).toBe(9);
+    // A Row#, B User ID, C Display name, D MAL/AniList, E Anime wanted, F Genre, G Group, H Santa …
+    expect(layout.groupCol).toBe(7);
+    expect(layout.santaCol).toBe(8);
+    expect(layout.declinesCol).toBe(9);
+    expect(layout.recoCol).toBe(10);
   });
 
   it('is headed and positioned to match the data row', () => {
@@ -529,12 +557,17 @@ describe('sheet grid width (Sheets rejects a range starting past the last column
 });
 
 describe('the validate report shows what order was adopted', () => {
-  const base = { ok: true as const, n: 3, sizes: [3], errors: [], warnings: [], notes: [], missing: [] };
+  const base = {
+    ok: true as const, n: 3, sizes: [3], errors: [], warnings: [], notes: [], missing: [],
+    orderSource: 'positions' as const,
+  };
 
-  it('spells out the adopted order, so a mismatch is visible', () => {
+  it('spells out the adopted order and where it came from, so a mismatch is visible', () => {
     const out = validateReport({ ...base, order: ['A', 'B', 'C'] });
     expect(out).toContain('✅ **3** participants');
-    expect(out).toContain('**Order adopted:** A → B → C');
+    expect(out).toContain('**Order adopted** (from the row positions): A → B → C');
+    const typed = validateReport({ ...base, order: ['B', 'A', 'C'], orderSource: 'numbers' });
+    expect(typed).toContain('**Order adopted** (from the Row # numbers you typed): B → A → C');
   });
 
   it('truncates a long order rather than flooding the reply', () => {
@@ -556,8 +589,298 @@ describe('the validate report shows what order was adopted', () => {
   it('says nothing about order when validation failed', () => {
     const out = validateReport({
       ok: false, n: 0, sizes: [], errors: ['boom'], warnings: [], notes: [], missing: [], order: [],
+      orderSource: 'positions',
     });
     expect(out).toContain('❌ Validation failed');
     expect(out).not.toContain('Order adopted');
+  });
+});
+
+describe('the loop order the sheet expresses (Row # numbers vs. row positions)', () => {
+  // Rows as the bot last wrote them: A=1, B=2, C=3, D=4.
+  const row = (sheetPos: number, rowNoRaw: string, expected: number | null) =>
+    ({ sheetRow: sheetPos + 2, sheetPos, rowNoRaw, expected });
+
+  it('untouched numbers → the positions are the order (whole-row drags carry their numbers along)', () => {
+    // D was dragged up to second place: positions changed, every cell still
+    // holds the number the bot wrote.
+    const r = sheetOrder([row(0, '1', 1), row(1, '4', 4), row(2, '2', 2), row(3, '3', 3)]);
+    expect(r.source).toBe('positions');
+    expect(r.indices).toEqual([0, 1, 2, 3]);
+    expect(r.errors).toEqual([]);
+  });
+
+  it('an edited number → the numbers are the order', () => {
+    // The manager typed 0.5 on D to move it first — nothing moved on the sheet.
+    const r = sheetOrder([row(0, '1', 1), row(1, '2', 2), row(2, '3', 3), row(3, '0.5', 4)]);
+    expect(r.source).toBe('numbers');
+    expect(r.indices).toEqual([3, 0, 1, 2]);
+  });
+
+  it('decimals slot between integers', () => {
+    const r = sheetOrder([row(0, '1', 1), row(1, '2', 2), row(2, '3', 3), row(3, '1.5', 4)]);
+    expect(r.indices).toEqual([0, 3, 1, 2]);
+  });
+
+  it('the number you type takes that spot — the untouched row at the same value follows', () => {
+    // Typing "1" on D means "D first", not "D after A".
+    const r = sheetOrder([row(0, '1', 1), row(1, '2', 2), row(2, '3', 3), row(3, '1', 4)]);
+    expect(r.indices).toEqual([3, 0, 1, 2]);
+  });
+
+  it('a row never adopted, or a blank cell, keeps its place among the numbers', () => {
+    const r = sheetOrder([row(0, '2', 1), row(1, '', 2), row(2, '3', 3)]);
+    expect(r.source).toBe('numbers');
+    // A moved to 2 (edited, wins the tie with B whose blank cell reads as its old 2).
+    expect(r.indices).toEqual([0, 1, 2]);
+    const never = sheetOrder([row(0, '3', null), row(1, '1', 1)]);
+    // A's number cannot be compared to anything (never adopted) → not an edit.
+    expect(never.source).toBe('positions');
+  });
+
+  it('rejects garbage naming the row, and falls back to positions', () => {
+    const r = sheetOrder([row(0, '1', 1), row(1, 'first', 2)]);
+    expect(r.errors).toEqual(['Row 3: Row # must be a number, got `first`.']);
+    expect(r.source).toBe('positions');
+    expect(r.indices).toEqual([0, 1]);
+  });
+});
+
+describe('input columns are found by header name, with the layout as fallback', () => {
+  const items: FormItem[] = [
+    { item_id: 10, event_id: 1, position: 1, label: 'Genre', type: 'MCQ', description: null, options_json: '["a","b"]', visible_to_recommender: 1 },
+    { item_id: 11, event_id: 1, position: 2, label: 'Why', type: 'FIB', description: null, options_json: null, visible_to_recommender: 0 },
+  ];
+
+  it('reads the current layout', () => {
+    const cols = sheetColumns(headerRow(items, 2), items);
+    expect(cols.rowNo).toBe(0);
+    expect(cols.userId).toBe(1);
+    expect(cols.wants).toBe(4);
+    expect(cols.items.get(10)).toBe(5);
+    expect(cols.items.get(11)).toBe(6);     // "Why 🔒"
+    expect(cols.group).toBe(layoutOf(items).groupCol - 1);
+  });
+
+  it('reads a sheet written by the previous layout (no Anime wanted column)', () => {
+    const old = ['Row #', 'User ID 🔑', 'Display name', 'MAL/AniList', 'Genre', 'Why 🔒', 'Group', 'Secret Santa'];
+    const cols = sheetColumns(old, items);
+    expect(cols.wants).toBeNull();          // never read as an item's answers
+    expect(cols.group).toBe(6);             // where that sheet has it, not where the layout would
+    expect(cols.items.get(10)).toBe(4);
+  });
+
+  it('falls back to the layout when the header is missing or renamed', () => {
+    const cols = sheetColumns([], items);
+    expect(cols.group).toBe(layoutOf(items).groupCol - 1);
+    expect(cols.items.get(10)).toBe(5);
+    expect(cols.wants).toBeNull();
+    const renamed = sheetColumns(['#', 'ID', 'Name', 'List', 'Anime wanted', 'Genre', 'Why 🔒', 'Team'], items);
+    expect(cols.userId).toBe(1);
+    expect(renamed.group).toBe(7);          // layout fallback lands on the same column
+    expect(renamed.wants).toBe(4);
+  });
+
+  it('parses the Anime wanted cell', () => {
+    expect(parseWants('')).toEqual({ value: null, error: null });
+    expect(parseWants(' 2 ')).toEqual({ value: 2, error: null });
+    expect(parseWants('3')).toEqual({ value: 3, error: null });
+    expect(parseWants('0').error).toContain('1–3');
+    expect(parseWants('4').error).toContain('1–3');
+    expect(parseWants('two').error).toContain('two');
+  });
+});
+
+describe('roster edits during recommending (planRoster)', () => {
+  const signup = (over: Partial<SignupRow>): SignupRow => ({
+    signup_id: 1, event_id: 1, user_id: '100000000000000001', display_name: 'A', username: 'a',
+    list_url: '', answers_json: '{}', row_order: 0, group_no: 1, declines_used: 0,
+    reco_card_posted: 1, thread_id: 't', mission_msg_id: 'm', dm_channel_id: null,
+    assignment_posted: 0, reveal_posted: 0, synced_at: null, doc_missing: 0, wrote: 0,
+    char_count: 0, max_recos: 2, created_at: 0, updated_at: 0, ...over,
+  });
+  const reco = (over: Partial<RecoRow>): RecoRow => ({
+    reco_id: 1, event_id: 1, signup_id: 1, slot: 1, mal_id: 1, title: 'X', title_en: null,
+    year: 2020, type: 'TV', episodes: 12, url: null, image: null, status: 'PENDING',
+    final_via: null, score: null, msg_id: 'c', note: null, doc_id: null, doc_url: null, perm_id: null,
+    template_chars: 0, doc_missing: 0, doc_readonly: 0, wrote: 0, char_count: 0,
+    last_edited: null, synced_at: null, created_at: 0, updated_at: 0, ...over,
+  });
+  const uid = (n: number) => `10000000000000000${n}`;
+  // One loop of four: A B C D. B is A's Santa, C is B's, D is C's, A is D's.
+  const A = signup({ signup_id: 1, user_id: uid(1), display_name: 'A', row_order: 0 });
+  const B = signup({ signup_id: 2, user_id: uid(2), display_name: 'B', row_order: 1 });
+  const C = signup({ signup_id: 3, user_id: uid(3), display_name: 'C', row_order: 2 });
+  const D = signup({ signup_id: 4, user_id: uid(4), display_name: 'D', row_order: 3 });
+  const loop = [A, B, C, D];
+  const sheetRow = (s: { user_id: string }, i: number, over: Partial<RosterSheetRow> = {}): RosterSheetRow =>
+    ({ userId: s.user_id, sheetRow: i + 2, groupRaw: '1', wantsRaw: '2', listUrl: '', answers: {}, ...over });
+  const sheetOf = (rows: Array<{ user_id: string } | RosterSheetRow>) =>
+    rows.map((r, i) => ('userId' in r ? { ...r, sheetRow: i + 2 } : sheetRow(r, i)));
+  const noRecos: RecoMap = new Map();
+  const members = new Map([[uid(9), { displayName: 'E', username: 'e' }]]);
+
+  it('an unchanged sheet applies nothing', () => {
+    const plan = planRoster(loop, sheetOf(loop), noRecos, members);
+    expect(plan.ok).toBe(true);
+    expect(plan.hasChanges).toBe(false);
+    expect(plan.santaChanges).toEqual([]);
+    expect(plan.refresh.size).toBe(0);
+    expect(plan.order.map((e) => e.name)).toEqual(['A', 'B', 'C', 'D']);
+    expect(rosterReport(plan)).toContain('nothing to apply');
+  });
+
+  it('a deleted row removes the person and closes the loop around them', () => {
+    // C had sent B two picks (one accepted) and B had declined one.
+    const recos: RecoMap = new Map([[B.signup_id, [
+      reco({ reco_id: 1, signup_id: 2, status: 'FINAL', final_via: 'APPROVED' }),
+      reco({ reco_id: 2, signup_id: 2, slot: 2, status: 'DECLINED' }),
+      reco({ reco_id: 3, signup_id: 2, slot: 3 }),
+    ]]]);
+    const plan = planRoster(loop, sheetOf([A, B, D]), recos, members);
+    expect(plan.ok).toBe(true);
+    expect(plan.removed.map((s) => s.display_name)).toEqual(['C']);
+    expect(plan.order.map((e) => [e.name, e.group])).toEqual([['A', 1], ['B', 1], ['D', 1]]);
+    // B's Santa was C → now D; everything B had received goes, budget resets.
+    expect(plan.santaChanges).toHaveLength(1);
+    const change = plan.santaChanges[0]!;
+    expect(change.who.name).toBe('B');
+    expect(change.from?.name).toBe('C');
+    expect(change.to.name).toBe('D');
+    expect(change.picksLost).toBe(3);
+    // D used to pick for C and now picks for B.
+    expect(plan.missionChanges.map((m) => [m.who.name, m.to.name])).toEqual([['D', 'B']]);
+    expect([...plan.refresh].sort()).toEqual([2, 4]);
+    const report = rosterReport(plan);
+    expect(report).toContain('**D** now picks for **B** (was **C**) — B loses 3 picks');
+    expect(report).toContain('**Remove (1):** **C**');
+  });
+
+  it('a new row joins the loop right after the existing row above it', () => {
+    // E inserted between B and C: A B E C D.
+    const E = { userId: uid(9), sheetRow: 0, groupRaw: '', wantsRaw: '3', listUrl: 'https://anilist.co/user/e', answers: { '10': 'mecha' } };
+    const plan = planRoster(loop, sheetOf([A, B, E, C, D]), noRecos, members);
+    expect(plan.ok).toBe(true);
+    expect(plan.added).toHaveLength(1);
+    expect(plan.added[0]).toMatchObject({ userId: uid(9), displayName: 'E', maxRecos: 3, listUrl: 'https://anilist.co/user/e', answers: { '10': 'mecha' } });
+    expect(plan.order.map((e) => e.name)).toEqual(['A', 'B', 'E', 'C', 'D']);
+    // B's Santa was C → now E; E's Santa is C (new); C now picks for E.
+    expect(plan.santaChanges.map((c) => [c.who.name, c.from?.name ?? null, c.to.name]))
+      .toEqual([['B', 'C', 'E'], ['E', null, 'C']]);
+    expect(plan.missionChanges.map((m) => [m.who.name, m.to.name])).toEqual([['C', 'E']]);
+    expect([...plan.refresh].sort()).toEqual([2, 3]);
+    expect(rosterReport(plan)).toContain('**E** now picks for **B** (was **C**)');
+    expect(rosterReport(plan)).toContain('**C** now picks for **E** (new)');
+  });
+
+  it('a new row at the top of the sheet joins the front of its loop', () => {
+    const E = { userId: uid(9), sheetRow: 0, groupRaw: '', wantsRaw: '', listUrl: '', answers: {} };
+    const plan = planRoster(loop, sheetOf([E, A, B, C, D]), noRecos, members);
+    expect(plan.order.map((e) => e.name)).toEqual(['E', 'A', 'B', 'C', 'D']);
+    expect(plan.added[0]!.maxRecos).toBe(1);        // blank Anime wanted → 1
+    // E's Santa is A; D's Santa was A → now E. (Listed in loop order.)
+    expect(plan.santaChanges.map((c) => [c.who.name, c.to.name])).toEqual([['E', 'A'], ['D', 'E']]);
+  });
+
+  it('refuses a removal that leaves a one-person loop, and a sheet with too few people', () => {
+    const pair = [
+      signup({ signup_id: 1, user_id: uid(1), display_name: 'A', group_no: 1 }),
+      signup({ signup_id: 2, user_id: uid(2), display_name: 'B', group_no: 1, row_order: 1 }),
+      signup({ signup_id: 3, user_id: uid(3), display_name: 'C', group_no: 2, row_order: 2 }),
+      signup({ signup_id: 4, user_id: uid(4), display_name: 'D', group_no: 2, row_order: 3 }),
+    ];
+    const plan = planRoster(pair, sheetOf([pair[0]!, pair[1]!, pair[2]!]), noRecos, members);
+    expect(plan.ok).toBe(false);
+    expect(plan.errors[0]).toContain('Loop 2 would have only **1** member (**C**)');
+    const two = planRoster(loop, sheetOf([A]), noRecos, members);
+    expect(two.ok).toBe(false);
+    expect(two.errors.some((e) => e.includes('at least 2'))).toBe(true);
+  });
+
+  it('a new group number on a new row needs company too', () => {
+    const E = { userId: uid(9), sheetRow: 0, groupRaw: '2', wantsRaw: '', listUrl: '', answers: {} };
+    const plan = planRoster(loop, sheetOf([A, B, C, D, E]), noRecos, members);
+    expect(plan.ok).toBe(false);
+    expect(plan.errors[0]).toContain('Loop 2 would have only **1** member (**E**)');
+  });
+
+  it('an id that belongs to nobody in the server is an error, and so is a mangled key', () => {
+    const stranger = { userId: uid(8), sheetRow: 0, groupRaw: '', wantsRaw: '', listUrl: '', answers: {} };
+    const plan = planRoster(loop, sheetOf([A, B, C, D, stranger]), noRecos, members);
+    expect(plan.ok).toBe(false);
+    expect(plan.errors[0]).toContain('is not a member of this server');
+    const mangled = planRoster(loop, sheetOf([A, B, C, sheetRow(D, 3, { userId: 'abc' })]), noRecos, members);
+    expect(mangled.ok).toBe(false);
+    expect(mangled.errors[0]).toContain('not a valid Discord id');
+  });
+
+  it('order and Group are locked: edits there only warn and are restored', () => {
+    const plan = planRoster(loop, sheetOf([B, A, sheetRow(C, 2, { groupRaw: '2' }), D]), noRecos, members);
+    expect(plan.ok).toBe(true);
+    expect(plan.hasChanges).toBe(false);
+    expect(plan.lockedEdits).toBe(true);
+    expect(plan.order.map((e) => [e.name, e.group])).toEqual([['A', 1], ['B', 1], ['C', 1], ['D', 1]]);
+    expect(plan.warnings.some((w) => w.includes('Row order is locked'))).toBe(true);
+    expect(plan.warnings.some((w) => w.includes('Group column is locked') && w.includes('**C**'))).toBe(true);
+  });
+
+  it('Anime wanted can change, never below the picks already live', () => {
+    const recos: RecoMap = new Map([[A.signup_id, [
+      reco({ reco_id: 1, signup_id: 1, status: 'FINAL', final_via: 'APPROVED' }),
+      reco({ reco_id: 2, signup_id: 1, slot: 2, status: 'DECLINED' }),
+    ]]]);
+    const up = planRoster(loop, sheetOf([sheetRow(A, 0, { wantsRaw: '3' }), B, C, D]), recos, members);
+    expect(up.ok).toBe(true);
+    expect(up.hasChanges).toBe(true);
+    expect(up.wants).toMatchObject([{ from: 2, to: 3 }]);
+    expect(up.santaChanges).toEqual([]);
+    expect([...up.refresh].sort()).toEqual([1, 2]);   // A and A's Santa (B)
+    const down = planRoster(loop, sheetOf([sheetRow(A, 0, { wantsRaw: '1' }), B, C, D]), recos, members);
+    expect(down.ok).toBe(true);                        // one live pick fits in 1
+    expect(down.wants).toMatchObject([{ from: 2, to: 1 }]);
+    const tooLow = planRoster(loop, sheetOf([sheetRow(A, 0, { wantsRaw: '1' }), B, C, D]),
+      new Map([[A.signup_id, [reco({ reco_id: 1, signup_id: 1 }), reco({ reco_id: 2, signup_id: 1, slot: 2 })]]]),
+      members);
+    expect(tooLow.ok).toBe(false);
+    expect(tooLow.errors[0]).toContain('already has 2 live picks');
+  });
+
+  it('closes the gap when a whole loop is removed, keeping the others in order', () => {
+    const two = [
+      signup({ signup_id: 1, user_id: uid(1), display_name: 'A', group_no: 1, row_order: 0 }),
+      signup({ signup_id: 2, user_id: uid(2), display_name: 'B', group_no: 1, row_order: 1 }),
+      signup({ signup_id: 3, user_id: uid(3), display_name: 'C', group_no: 2, row_order: 2 }),
+      signup({ signup_id: 4, user_id: uid(4), display_name: 'D', group_no: 2, row_order: 3 }),
+    ];
+    const plan = planRoster(two, sheetOf([two[2]!, two[3]!]), noRecos, members);
+    expect(plan.ok).toBe(true);
+    expect(plan.order.map((e) => [e.name, e.group])).toEqual([['C', 1], ['D', 1]]);
+    expect(plan.sizes).toEqual([2]);
+    expect(plan.santaChanges).toEqual([]);    // the pair is untouched
+  });
+
+  it('the signature pins exactly what the confirm applies', () => {
+    const a = planRoster(loop, sheetOf([A, B, D]), noRecos, members);
+    const b = planRoster(loop, sheetOf([A, B, D]), noRecos, members);
+    const c = planRoster(loop, sheetOf([A, D]), noRecos, members);
+    expect(planSignature(a)).toBe(planSignature(b));
+    expect(planSignature(a)).not.toBe(planSignature(c));
+  });
+});
+
+describe('a note travels with a recommendation', () => {
+  it('cleanNote trims, strips control characters, keeps line breaks, caps at 500', () => {
+    expect(cleanNote('  hello\r\nworld\u0007  ')).toBe('hello\nworld');
+    expect(cleanNote('   ')).toBeNull();
+    expect(cleanNote('')).toBeNull();
+    expect(cleanNote('x'.repeat(600))).toHaveLength(500);
+  });
+
+  it('the prepare job reads its cleanup payload defensively', () => {
+    expect(parseCleanup('')).toEqual({ cards: [], posts: [] });
+    expect(parseCleanup('{"gallery":true}')).toEqual({ cards: [], posts: [] });
+    expect(parseCleanup('not json')).toEqual({ cards: [], posts: [] });
+    expect(parseCleanup(JSON.stringify({ cleanup: { cards: [{ ch: 'a', id: 'b' }, { ch: 1 }], posts: [{ ch: 'a', content: 'hi' }, null] } })))
+      .toEqual({ cards: [{ ch: 'a', id: 'b' }], posts: [{ ch: 'a', content: 'hi' }] });
   });
 });

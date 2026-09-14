@@ -105,10 +105,14 @@ have left — pick with your heart.)
 
 Press **🎯 Recommend an anime**, type a title keyword (English and Japanese
 both work — "frieren", "Sousou no Frieren" and 「葬送のフリーレン」 all find
-the same show), pick the right season, and **📨 Send** it. Repeat while the
-Recommend button is there — the number they asked for is a **maximum**, so
-stopping early is fine, and one accepted pick is all the exchange needs. You
-can't pick the same show twice for the same person, or one they declined.
+the same show), pick the right season, and press **📨 Send**. A small form
+asks for an optional **note** — why this one, what to know going in (up to
+500 characters); leave it blank to send without one. The note travels with
+the pick: on their pick card, on both status panels, and again at the reveal.
+It never says who wrote it. Repeat while the Recommend button is there — the
+number they asked for is a **maximum**, so stopping early is fine, and one
+accepted pick is all the exchange needs. You can't pick the same show twice
+for the same person, or one they declined.
 
 - If they decline, you get a ping and the panel shows what missed.
 - When they accept, you get a 🎉 ping.
@@ -116,7 +120,8 @@ can't pick the same show twice for the same person, or one they declined.
 ### Your pick 🎁
 
 Each pick your Secret Santa sends arrives as its own card in your thread
-(cover, year, episodes, MAL link) with two buttons:
+(cover, year, episodes, MAL link, and their note if they wrote one) with two
+buttons:
 
 - **Thank you!😊** — accepts it. The card disappears and the anime moves into
   the **🎁 Anime you approved** list on your status panel.
@@ -131,6 +136,11 @@ you still have a Sorry😞 and until the manager launches).
 
 Picks that are still unanswered when the manager launches lock in
 automatically. At launch, everything is final.
+
+If the manager adds or removes someone mid-way, the people next to that spot
+in the loop get a short notice in their thread: a new person to pick for, or
+a new Secret Santa — in which case the picks you had are cleared, your Sorry😞
+budget comes back in full, and a fresh pick follows.
 
 ### The event itself
 
@@ -230,26 +240,35 @@ hand-tune → Validate → Start Recommending**:
    (G up to half the participant count; G = 1 is one big loop). Re-roll freely.
 2. **🔀 Shuffle** — re-draws the order *within* each loop without changing who
    is in which loop.
-3. **Hand-tune in the sheet** (optional) — two levers: **reorder rows** to
-   change a loop's order, and **edit the Group column** to move someone
-   between loops. Each row's Secret Santa is the next row within its group's
-   block — that person will pick *for* this row. The derived columns are never
-   read back.
+3. **Hand-tune in the sheet** (optional) — three levers:
+   - **Reorder** by **typing new numbers into the Row # column** — the
+     easiest way. `2.5` slots a row between 2 and 3; typing `1` on a row
+     makes it first (the old row 1 follows); `0` also works for "to the
+     top". Or drag whole rows (click the row *number* to select the entire
+     row, then drag). Validate reads the typed numbers when any differ from
+     what it wrote, otherwise the row positions — and its report says which.
+   - **Edit the Group column** to move someone between loops.
+   - **Edit Anime wanted** (1–3) to change how many picks someone may
+     receive — say they asked for 1 and changed their mind after sign-ups
+     closed.
 
-   > **Move whole rows.** Click the row *number* to select the entire row,
-   > then drag. Dragging a selected block of cells moves only those columns
-   > and leaves the 🔑 User ID behind — the bot keys on that column, so the
-   > row has not actually moved as far as it is concerned. And close any
-   > **filter view** first (Data → Filter views → None): a filter view sorts
-   > only what *you* see and never moves the stored rows, which the bot is
-   > what reads. In both cases Validate succeeds and then rewrites the sheet
-   > in the order it read, so the reorder looks like it was undone. Validate
-   > prints the order it adopted — check it against what you arranged.
+   Each row's Secret Santa is the next row within its group's block — that
+   person will pick *for* this row. The derived columns are never read back.
+
+   > **If a drag seems undone:** dragging a selected block of *cells* moves
+   > only those columns and leaves the 🔑 User ID behind — the bot keys on
+   > that column, so the row has not moved as far as it is concerned. A
+   > **filter view** (Data → Filter views) sorts only what *you* see and never
+   > moves the stored rows, which is what the bot reads. Typing the numbers
+   > sidesteps both. Validate prints the order it adopted — check it against
+   > what you arranged.
 4. **✅ Validate** — reconciles the sheet with the bot: checks for edited
-   IDs, duplicates, and removed rows (with a removal/restore flow), parses the
-   Group column (blank = 1), **blocks** any 1-person group, **warns** on
-   2-person groups (a mutual pair — you pick for each other; fine if
-   intended), then re-sorts rows into clean blocks.
+   IDs, duplicates, and removed rows (with a removal/restore flow), adopts
+   the order (typed numbers or row positions) and any Anime wanted edits,
+   parses the Group column (blank = 1), **blocks** any 1-person group,
+   **warns** on 2-person groups (a mutual pair — you pick for each other;
+   fine if intended), then re-sorts rows into clean blocks and renumbers
+   Row # 1..n.
 5. **🎯 Start Recommending** — set the **recommendation deadline**
    (`YYYY-MM-DD HH:mm` + timezone) in the modal, confirm, and the
    assignment **locks** after one more validation. From here the sheet's
@@ -277,6 +296,33 @@ accepted out of everything people asked for.
 - **📣 Remind Now** — nudges exactly the people who owe an action: Santas who
   haven't picked (or got declined and haven't re-picked), and giftees sitting
   on a pending pick. The nudge lands in their thread with the right buttons.
+- **👥 Apply Sheet Edits** — add or remove participants **without leaving
+  the phase**, by editing the sheet:
+  - **Remove someone:** delete their row (right-click the row number →
+    Delete row).
+  - **Add someone:** add a row with their **Discord User ID** in the 🔑
+    column (Discord: Settings → Advanced → Developer Mode, then right-click
+    the member → Copy User ID). Optional: their MAL/AniList link, answers in
+    the item columns, **Anime wanted** (blank = 1) and **Group** (blank = 1).
+    Where you put the row is where they join the loop: right below someone
+    means "that person's Secret Santa picks for the newcomer, and the
+    newcomer picks for them".
+  - **Change a maximum:** edit **Anime wanted** (never below the picks that
+    person already has).
+
+  Then press the button. It shows exactly what will change before anything
+  happens — who is removed or added, and every place **who picks for whom**
+  changes, because the loop is a chain: taking a link out (or putting one
+  in) re-pairs the two people on either side. Picks that crossed a changed
+  link are **removed** (they were made for a different person; the reveal
+  has to stay true), and the person who received them gets their Sorry😞
+  budget back. The confirm applies it: the sheet is rewritten, removed
+  threads are deleted, stale pick cards disappear, the affected people get a
+  short notice and a refreshed panel, and a new participant gets their
+  thread and mission — batched, a minute or two. Row order and the Group
+  column of *existing* rows stay locked (edits there are ignored and put
+  back). Up to 10 additions and 10 removals per apply; **↩ Restore** puts
+  the sheet back from the bot's records if you want to start over.
 - **↩ Back to Matching** — the undo: wipes **all** picks, approvals and
   declines, and unlocks the assignment for regrouping. Threads stay and are
   reused; old thread cards become stale (their buttons politely refuse).
@@ -330,12 +376,13 @@ automatically if it drifts.
 
 | Column | Who writes it | Meaning |
 |---|---|---|
-| Row # | bot | display only |
-| User ID 🔑 | bot | immutable key — **never edit** |
-| Display name | bot | the participant |
-| MAL/AniList | bot | their list link (the built-in signup item) |
-| *your custom items* | bot | answers (🔒 marks hidden ones) |
-| **Group** | **you** (during Matching only) | loop membership — positive integer, blank = 1 |
+| **Row #** | **you** (during Matching) | loop order — type new numbers to reorder (decimals allowed); renumbered 1..n on Validate |
+| User ID 🔑 | bot (**you**, on a row you add while recommending) | immutable key — **never edit** an existing one |
+| Display name | bot | the participant (a row you add gets it from Discord) |
+| MAL/AniList | bot (or you, on an added row) | their list link (the built-in signup item) |
+| **Anime wanted** | **you** (Matching or Recommending) | how many picks they may receive, 1–3 — never below the picks already live |
+| *your custom items* | bot (or you, on an added row) | answers (🔒 marks hidden ones) |
+| **Group** | **you** (during Matching; and on a row you add) | loop membership — positive integer, blank = 1 |
 | Secret Santa | bot | derived from row order (the next row picks for this one) — never edit |
 | Sorry😞s left | bot | how many more times that person may send a pick back |
 | Recommendation *k* | bot | their *k*-th live pick (declined ones don't take a column) |
@@ -350,9 +397,11 @@ repeats as many times as the greediest participant asked for, numbered
 wants a single anime, the headers stay unnumbered. Live picks always sit left-packed,
 so after launch each row reads cleanly from `Recommendation 1`.
 
-**Row order and the Group column are the only inputs, and only while the
-event is in Matching.** Once recommendations start, the assignment is locked
-and the whole sheet is a dashboard.
+**Row order (typed numbers or positions), Group and Anime wanted are the
+inputs while the event is in Matching.** Once recommendations start, the
+assignment is locked; what the sheet can still do is **change the roster** —
+delete a row, add a row with a User ID, or edit Anime wanted — applied with
+**👥 Apply Sheet Edits**. Everything else is a dashboard.
 
 ---
 
@@ -364,6 +413,7 @@ and the whole sheet is a dashboard.
 | Threads + Santa missions at Start Recommending | ~5 participants per minute (slower if another event is running) |
 | Picks per person | 1–3, chosen by each participant at sign-up |
 | Pick sent / approved / declined | instant (card + sheet cell update on the spot) |
+| 👥 Apply Sheet Edits | sheet + removed threads at once; cards, notices, panels and new threads ~5 per minute |
 | Recommending progress counts on the panels | instant at milestones; otherwise ≤ ~1 min |
 | Review docs + assignment cards at Launch | ~5 docs per minute, then ~5 messages per minute (docs first, then cards) |
 | Review Length / started-writing / Rating in sheet & panel | every 30 min, plus on every **🔄 Refresh** click |
@@ -412,8 +462,15 @@ don't repeat them.
 
 **A Santa never sends a pick.**
 The manager can 📣 Remind them (the nudge has the Recommend button in it). If
-they're truly gone, the manager can **↩ Back to Matching**, remove them via
-Validate's removal flow, regroup, and start recommending again.
+they're truly gone, the manager deletes their row in the sheet and presses
+**👥 Apply Sheet Edits** — the loop closes around them, and the person they
+were supposed to pick for gets a new Santa (the review says who).
+
+**Someone wants to join after sign-ups closed.**
+During Matching, **↩ Reopen Sign-Ups**. Once recommending has started, add a
+row to the sheet with their Discord User ID (plus their list link if you
+have it) and press **👥 Apply Sheet Edits**; they get a thread and a mission
+within a minute or two.
 
 **I clicked a button in a thread and it said the buttons belong to someone
 else.**
@@ -440,9 +497,9 @@ Status updates every 30 minutes; press **🔄 Refresh** and check the sheet a
 minute later. "Started" means ~20+ characters beyond the doc template.
 
 **A participant left the server mid-event.**
-Their row stays and the loop is unaffected. If it happens before their pick
-was locked, see "A Santa never sends a pick" above; after Launch, their doc
-still counts at the reveal.
+Their row stays and the loop is unaffected until you act. Before Launch,
+delete their row and **👥 Apply Sheet Edits** (see "A Santa never sends a
+pick" above); after Launch, their doc still counts at the reveal.
 
 **Someone deleted their review doc.**
 The sheet shows `⚠ missing`; the reveal still posts, minus the link.

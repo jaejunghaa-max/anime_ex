@@ -257,7 +257,7 @@ export function renderManagerPanel(
           description:
             sheetTop(e) +
             `**${stats.count}** participants · **Loops:** ${loops} · ${validated}\n` +
-            `Flow: **1️⃣ Grouping** *(optional — only if you want several smaller loops)* → **2️⃣ Shuffle** (re-draw order within each loop) → hand-tune in the sheet (reorder rows / edit the Group column) → **✅ Validate** → **🎯 Start Recommending** (assignments lock — each row's Secret Santa is the next row in its loop).` + googleWarning(guild),
+            `Flow: **1️⃣ Grouping** *(optional — only if you want several smaller loops)* → **2️⃣ Shuffle** (re-draw order within each loop) → hand-tune in the sheet (type new numbers into the **Row #** column or drag whole rows; edit the **Group** column; adjust **Anime wanted**) → **✅ Validate** → **🎯 Start Recommending** (assignments lock — each row's Secret Santa is the next row in its loop).` + googleWarning(guild),
         })],
         components: [
           row(
@@ -299,6 +299,10 @@ export function renderManagerPanel(
         ? `⏰ **Recommendation deadline:** ${ts(e.reco_deadline)} (${ts(e.reco_deadline, 'R')})` +
           `${e.reco_banner_flipped ? ' — **passed!** 📣 nudge or 🚀 Launch.' : ''}\n`
         : '';
+      // A roster edit's fan-out is the only job that runs in this state.
+      const rosterBusy = stats.activeJob?.kind === 'prepare'
+        ? '\n👥 Applying sheet edits — pick cards, notices and thread panels are being updated…'
+        : '';
       return {
         content: '',
         embeds: [embed({
@@ -309,7 +313,10 @@ export function renderManagerPanel(
             `**${stats.recoAccepted} / ${stats.count}** participants accepted an anime · ` +
             `**${stats.picksAccepted} / ${stats.picksWanted}** picks accepted\n` +
             `Everyone chose their own maximum (1–${MAX_PICKS} picks) and may send a pick back **${e.max_declines}** time(s).\n` +
-            statusLine +
+            statusLine + '\n' +
+            '👥 **Roster:** to remove someone, delete their row in the sheet; to add someone, add a row ' +
+            'with their Discord User ID (list link and answers optional) — then press **👥 Apply Sheet Edits**.' +
+            rosterBusy +
             googleWarning(guild) + stallLine(stats.activeJob) + abortingLine(stats),
         })],
         components: [
@@ -317,6 +324,7 @@ export function renderManagerPanel(
             btn('ax:refresh', '🔄 Refresh'),
             btn('ax:remind', '📣 Remind Now'),
             autostopBtn(e),
+            btn('ax:roster', '👥 Apply Sheet Edits'),
           ),
           row(
             btn('ax:back_matching', '↩ Back to Matching'),
