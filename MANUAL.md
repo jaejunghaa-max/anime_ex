@@ -363,6 +363,13 @@ Redeploys or crashes lose nothing — it resumes where it left off.
 - **🏁 Close Reviews** — one confirm; closing always posts the public gallery
   in `#anime-exchange` along with the private reveal cards.
 
+**⏳ Change Deadline** (Sign-ups, Recommending, Running) — move the current
+deadline earlier or later. Panels, auto-stop, the manager pings and the review
+channel check follow the new date, and participant threads get a short notice.
+Dates already written into review docs and older messages do not change, and
+anything that already happened at the old deadline (locked picks, closed
+reviews) is not undone.
+
 **📮 Review channel check** (while Running and after the reveal) — for people
 who post their review in a channel and leave the doc empty. Pick the channel in
 the panel's **Set review channel** menu, then press **🔎 Check Reviews**: only

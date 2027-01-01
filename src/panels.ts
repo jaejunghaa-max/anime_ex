@@ -154,6 +154,8 @@ function etaMinutes(passes: number[], batch: number): string {
   return `~${Math.max(1, ticks)} min remaining, longer if other events are running`;
 }
 
+const deadlineBtn = () => btn('ax:deadline', '⏳ Change Deadline');
+
 const abortBtn = () => btn('ax:abort', '🛑 Abort', Style.DANGER);
 
 const googleBtnLabel = (g: GuildRow) => (isConnected(g) ? '🔗 Reconnect Google' : '🔗 Connect Google');
@@ -171,12 +173,12 @@ const reviewChannelLine = (g: GuildRow): string =>
   `📮 **Review channel:** ${g.review_channel_id ? `<#${g.review_channel_id}>` : 'not set'}`;
 
 /** Channel menu (text and announcement channels) + the check button. */
-const reviewCheckRows = () => [
+const reviewCheckRows = (...extra: unknown[]) => [
   row({
     type: 8, custom_id: 'ax:review_channel', channel_types: [0, 5],
     placeholder: 'Set review channel…', min_values: 1, max_values: 1,
   }),
-  row(btn('ax:review_check', '🔎 Check Reviews')),
+  row(btn('ax:review_check', '🔎 Check Reviews'), ...extra),
 ];
 
 export interface ItemSummary { label: string; type: 'FIB' | 'MCQ'; optionCount: number; visible: boolean }
@@ -252,6 +254,7 @@ export function renderManagerPanel(
         components: [row(
           btn('ax:refresh', '🔄 Refresh'),
           autostopBtn(e),
+          deadlineBtn(),
           btn('ax:stop', '⏸ Stop Sign-Ups', Style.PRIMARY),
           abortBtn(),
         )],
@@ -337,6 +340,7 @@ export function renderManagerPanel(
             btn('ax:remind', '📣 Remind Now'),
             autostopBtn(e),
             btn('ax:roster', '👥 Apply Sheet Edits'),
+            deadlineBtn(),
           ),
           row(
             btn('ax:back_matching', '↩ Back to Matching'),
@@ -389,7 +393,7 @@ export function renderManagerPanel(
           autostopBtn(e),
           btn('ax:close', '🏁 Close Reviews', Style.PRIMARY),
           abortBtn(),
-        ), ...reviewCheckRows()],
+        ), ...reviewCheckRows(deadlineBtn())],
       };
     }
     case 'CLOSING': {

@@ -165,7 +165,7 @@ interface DueReminder {
   id: number;
   event_id: number;
   user_id: string;
-  kind: 'review' | 'manual';
+  kind: 'review' | 'manual' | 'deadline';
   due_at: number;
   guild_id: string;
   state: 'RECOMMENDING' | 'RUNNING';
@@ -223,7 +223,7 @@ async function deliverReminders(env: Env, cfg: Cfg): Promise<number> {
   const dmSaves: Array<{ signup_id: number; dm: string }> = [];
 
   for (const r of due.results) {
-    const mirror = !!r.dm_mirror && r.state === 'RUNNING';
+    const mirror = !!r.dm_mirror && r.state === 'RUNNING' && r.kind !== 'deadline';
     const cost = 1 + (mirror ? (r.dm_channel_id ? 1 : 2) : 0);
     if (spent + cost > cfg.remindersPerTick && spent > 0) break;
 
@@ -234,7 +234,16 @@ async function deliverReminders(env: Env, cfg: Cfg): Promise<number> {
     const ctx = orders.get(r.event_id)!;
     const myRecos: RecoRow[] = recosOf(ctx.recos, r.signup_id);
 
-    if (r.state === 'RECOMMENDING') {
+    if (r.kind === 'deadline') {
+      // ⏳ Change Deadline: read the column now, so the latest value is sent.
+      const moved = r.state === 'RUNNING' ? r.review_deadline : r.reco_deadline;
+      if (!moved) {
+        done.push(r.id);
+        continue;
+      }
+      text = `⏳ The **${r.state === 'RUNNING' ? 'review' : 'recommendation'} deadline** has changed.`;
+      deadlineLine = `\nNew deadline: ${ts(moved)} (${ts(moved, 'R')})`;
+    } else if (r.state === 'RECOMMENDING') {
       const idx = ctx.all.findIndex((s) => s.signup_id === r.signup_id);
       const giftee = idx >= 0 ? ctx.all[ctx.loops.recipient[idx]!] : undefined;
       // A Santa owes something only while their giftee has nothing accepted
