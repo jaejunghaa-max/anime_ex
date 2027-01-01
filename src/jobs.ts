@@ -14,7 +14,7 @@ import { animeCard, assignmentHeader, revealCard, statusPanel } from './cards';
 import { galleryMessages } from './gallery';
 import {
   createDoc, docUrl, driveDelete, driveExportText, driveFileMeta, driveFlipAnyoneToReader,
-  driveShareAnyone, GoogleApiError, GoogleAuthError, writeDocTemplate,
+  driveShareAnyone, sheetUrl, GoogleApiError, GoogleAuthError, writeDocTemplate,
 } from './google';
 import { repaintPanels, repostPanels } from './panels';
 import { rewriteSheetFromDb, writeRecoRows } from './sheet';
@@ -669,7 +669,14 @@ async function finishTick(env: Env, cfg: Cfg, guild: GuildRow, event: EventRow, 
   // and docs stay in the manager's Drive unless this was an abort (§5.6). The
   // IDLE panels are re-POSTED (old ones deleted) so they land at the bottom of
   // their channels.
+  // Keep a record of a finished (not aborted) exchange for the panel's links.
+  const history = payload.files ? [] : [env.DB.prepare(
+    `INSERT INTO exchange_history (guild_id, title, sheet_url, folder_url, finished_at)
+     VALUES (?1, ?2, ?3, ?4, ?5)`,
+  ).bind(event.guild_id, event.topic ?? 'Exchange', event.sheet_id ? sheetUrl(event.sheet_id) : null,
+    event.folder_url ?? null, now())];
   await env.DB.batch([
+    ...history,
     env.DB.prepare('DELETE FROM signup_drafts WHERE event_id = ?1').bind(event.event_id),
     env.DB.prepare('DELETE FROM events WHERE event_id = ?1').bind(event.event_id),
   ]);

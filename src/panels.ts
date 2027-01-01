@@ -2,11 +2,12 @@
 // is a pure function of D1 state (spec §3.2) so a redeployed Worker repaints
 // correctly — panels are re-rendered from scratch on every change.
 
+import { panelDetails, type PanelDetails } from './details';
 import type { Cfg, Env, EventRow, GuildRow, JobRow } from './types';
 import { btn, dapi, editMessage, embed, pinMessage, postMessage, row, Style } from './discord';
 import { isConnected, sheetUrl } from './google';
 import { MAX_PICKS } from './sheet';
-import { loopsPhrase, ts } from './util';
+import { truncate, loopsPhrase, ts } from './util';
 
 export interface PanelStats {
   count: number;
@@ -35,6 +36,7 @@ export interface PanelStats {
   groupSizes: number[];
   lastSync: number | null;
   activeJob: JobRow | null;
+  details?: PanelDetails;
 }
 
 export async function panelStats(env: Env, event: EventRow | null): Promise<PanelStats> {
@@ -156,6 +158,8 @@ function etaMinutes(passes: number[], batch: number): string {
 
 const deadlineBtn = () => btn('ax:deadline', '⏳ Change Deadline');
 
+const folderBtn = () => btn('ax:folder', '📁 Review Folder');
+
 const abortBtn = () => btn('ax:abort', '🛑 Abort', Style.DANGER);
 
 const googleBtnLabel = (g: GuildRow) => (isConnected(g) ? '🔗 Reconnect Google' : '🔗 Connect Google');
@@ -186,6 +190,18 @@ export interface ItemSummary { label: string; type: 'FIB' | 'MCQ'; optionCount: 
 // ---------------------------------------------------------- manager panel
 
 export function renderManagerPanel(
+  cfg: Cfg, guild: GuildRow, event: EventRow | null, stats: PanelStats, items: ItemSummary[],
+): Record<string, unknown> {
+  const panel = stagePanel(cfg, guild, event, stats, items);
+  const first = (panel.embeds as Array<{ description?: string }>)[0];
+  if (first && stats.details) {
+    const { top, body } = stats.details;
+    first.description = truncate([top, first.description, body].filter(Boolean).join('\n\n'), 4096);
+  }
+  return panel;
+}
+
+function stagePanel(
   cfg: Cfg, guild: GuildRow, event: EventRow | null, stats: PanelStats, items: ItemSummary[],
 ): Record<string, unknown> {
   if (!event) {
@@ -393,7 +409,7 @@ export function renderManagerPanel(
           autostopBtn(e),
           btn('ax:close', '🏁 Close Reviews', Style.PRIMARY),
           abortBtn(),
-        ), ...reviewCheckRows(deadlineBtn())],
+        ), ...reviewCheckRows(deadlineBtn(), folderBtn())],
       };
     }
     case 'CLOSING': {
@@ -423,7 +439,7 @@ export function renderManagerPanel(
             `**${stats.count}** participants · ${loopsPhrase(stats.groupSizes)} · review deadline was ${ts(e.review_deadline!)}\n` +
             `Docs are view-only; reveals are posted in participant threads.\n` + reviewChannelLine(guild) + finishing,
         })],
-        components: [row(btn('ax:finish', '🧹 Finish', Style.PRIMARY), abortBtn()), ...reviewCheckRows()],
+        components: [row(btn('ax:finish', '🧹 Finish', Style.PRIMARY), abortBtn()), ...reviewCheckRows(folderBtn())],
       };
     }
     default:
@@ -593,6 +609,10 @@ async function loadPanelState(env: Env, guildId: string): Promise<{
       visible: !!r.visible_to_recommender,
     }));
   }
+  stats.details = await panelDetails(env, guild, event).catch((e) => {
+    console.error('panel details failed', e);
+    return undefined;
+  });
   return { guild, event, stats, items };
 }
 

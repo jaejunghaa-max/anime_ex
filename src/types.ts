@@ -84,6 +84,8 @@ export interface EventRow {
   reco_banner_flipped: number;
   review_deadline: number | null;
   launched_at?: number | null;
+  /** Manager-pasted Drive folder link; only ever linked to. */
+  folder_url?: string | null;
   closed_at?: number | null;
   reminder_days: string;
   dm_mirror: number;

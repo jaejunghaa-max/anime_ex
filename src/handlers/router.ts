@@ -12,6 +12,7 @@ import * as mgr from './manager';
 import * as reco from './reco';
 import * as deadline from './deadline';
 import * as requests from './requests';
+import * as folder from './folder';
 import * as reviews from './reviews';
 import * as su from './signup';
 
@@ -90,6 +91,7 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
       case 'reco_start': return mgr.recoStartSubmit(c);
       case 'launch': return mgr.launchSubmit(c);
       case 'deadline': return deadline.deadlineSubmit(c, arg);
+      case 'folder': return folder.folderSubmit(c);
       case 'signup_a': return su.signupModalA(c);
       case 'signup_b': return su.signupModalB(c);
       case 'score': return su.rateSubmit(c);
@@ -136,6 +138,7 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
         : mgr.rosterReview(c);
     case 'launch': return arg === 'go' ? mgr.launchGo(c) : mgr.launchModal(c);
     case 'deadline': return deadline.deadlineModal(c);
+    case 'folder': return folder.folderModal(c);
     // RUNNING … REVEALED (manager)
     case 'review_channel': return reviews.setReviewChannel(c);
     case 'review_check': return reviews.checkReviews(c);
