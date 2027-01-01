@@ -258,6 +258,12 @@ sign-up edits, and never changes an existing sign-up by itself.
 delete after about 20 seconds. Warnings, prompts with buttons, the Check Reviews
 report and the blacklist stay until you dismiss them.
 
+**🧪 Taste Test** (participant panel) — link a public MyAnimeList or AniList
+account, then pick a member who has linked theirs to see a private match
+percentage, the shows you both loved and the ones you disagree about. Scoring
+follows Media Santa. It never shows who anyone's Secret Santa is. MyAnimeList
+needs the `MAL_CLIENT_ID` secret.
+
 **📚 History** (participant panel) — anyone can press it, and only they see the
 result: the shows from the last five finished exchanges (and the current one
 once revealed), which of them got a review in a document, and the review folder

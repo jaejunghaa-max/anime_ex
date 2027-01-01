@@ -17,6 +17,7 @@ import { showHistory } from './history';
 import { backupNow } from './backup';
 import { changeBlacklist, showBlacklist } from './blacklist';
 import { tidyReply } from '../tidy';
+import * as taste from './taste';
 import * as reviews from './reviews';
 import * as su from './signup';
 
@@ -25,9 +26,9 @@ const PARTICIPANT_ACTIONS = new Set([
   'signup', 'signup_again', 'signup_cont', 'signup_confirm', 'signup_restart', 'signup_force',
   'edit_signup', 'withdraw', 'score', 'cancel',
   'reco', 'reco_pick', 'reco_again', 'reco_send', 'reco_ok', 'reco_no',
-  'reco_undo', 'reco_undo_pick', 'req', 'req_reply', 'history',
+  'reco_undo', 'reco_undo_pick', 'req', 'req_reply', 'history', 'taste', 'taste_link', 'taste_with',
 ]);
-const PARTICIPANT_MODALS = new Set(['signup_a', 'signup_b', 'score', 'reco_kw', 'reco_send', 'req_send', 'req_answer']);
+const PARTICIPANT_MODALS = new Set(['signup_a', 'signup_b', 'score', 'reco_kw', 'reco_send', 'req_send', 'req_answer', 'taste_save']);
 
 export async function routeInteraction(
   env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction,
@@ -113,6 +114,7 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
       case 'score': return su.rateSubmit(c);
       case 'reco_kw': return reco.recoModalKw(c);
       case 'reco_send': return reco.recoSendSubmit(c);
+      case 'taste_save': return taste.linkSubmit(c);
       case 'req_send': return requests.requestSubmit(c, arg);
       case 'req_answer': return requests.replySubmit(c, arg);
       default: return stale(c, 'This form is from an older version.');
@@ -184,6 +186,9 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
     case 'reco_send': return reco.recoSend(c);
     case 'req': return requests.requestModal(c, arg);
     case 'history': return showHistory(c);
+    case 'taste': return taste.showTaste(c);
+    case 'taste_link': return taste.linkModal(c);
+    case 'taste_with': return taste.compareWith(c);
     case 'blacklist': return showBlacklist(c);
     case 'bl_limit': return changeBlacklist(c, 'limit');
     case 'bl_block': return changeBlacklist(c, 'block');

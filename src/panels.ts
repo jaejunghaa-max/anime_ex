@@ -471,7 +471,7 @@ export function renderParticipantPanel(
   const panel = participantStage(event, stats);
   return {
     ...panel,
-    components: [...(panel.components as unknown[]), row(btn('ax:history', '📚 History'))],
+    components: [...(panel.components as unknown[]), row(btn('ax:history', '📚 History'), btn('ax:taste', '🧪 Taste Test'))],
   };
 }
 
