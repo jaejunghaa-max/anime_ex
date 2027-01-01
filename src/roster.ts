@@ -9,7 +9,7 @@
 // removal or an insertion changes who picks for whom at that point of the
 // loop. Picks that crossed a changed link are removed rather than silently
 // re-attributed to the new Santa: the reveal names who picked what, and it
-// has to be true. The person who received them gets their Sorry😞 budget back.
+// has to be true. The person who received them gets their skips back.
 //
 // The plan is a pure function of (D1 rows, sheet rows, member lookups) so it
 // can be unit-tested; the handler resolves members, hashes the plan into the
@@ -361,7 +361,7 @@ export function rosterReport(plan: RosterPlan): string {
       lines.push(`**Anime wanted (${plan.wants.length}):** ${plan.wants.map((w) => `**${w.signup.display_name}** ${w.from} → ${w.to}`).join(', ')}`);
     }
     if (plan.santaChanges.length) {
-      lines.push('', '**Who picks for whom changes here** — picks that crossed a changed link are removed, and the person who received them gets their Sorry😞 budget back:');
+      lines.push('', '**Who picks for whom changes here** — picks that crossed a changed link are removed, and the person who received them gets their skips back:');
       for (const c of plan.santaChanges) {
         lines.push(
           `• **${c.to.name}** now picks for **${c.who.name}**` +
@@ -460,7 +460,7 @@ export async function applyRosterPlan(
     cleanup.posts.push({
       ch: s.thread_id,
       content: `<@${s.user_id}> 👥 Your Secret Santa has changed.` +
-        (c.picksLost ? ' The picks you had received are cleared and your Sorry😞 budget is back in full;' : '') +
+        (c.picksLost ? ' The picks you had received are cleared and your skips are back in full;' : '') +
         ' a fresh pick is on its way — your status panel above is up to date.',
     });
   }

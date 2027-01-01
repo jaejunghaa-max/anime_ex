@@ -4,7 +4,7 @@ A Discord bot that runs an **Anime Exchange**: every participant signs up with a
 link to their **MAL/AniList**, gets secretly matched to another participant, and
 **recommends anime tailored to them** — each participant says at sign-up how
 many they want to receive (1–3, a maximum) — while their own Secret Santa
-picks for *them*. A pick can be sent back ("Sorry😞") up to a manager-set number of
+picks for *them*. A pick can be sent back ("Skip") up to a manager-set number of
 times; once every pick is locked in ("Thank you!😊"), the exchange launches:
 everyone watches their full season and writes a review in a Google Doc by a
 deadline. Matches form circular loops — one big loop over everyone by default,
@@ -50,7 +50,7 @@ SIGNUP_OPEN ─→ MATCHING ─→ PREPARING ─→ RECOMMENDING ─→ LAUNCHIN
   in ONE embed — edited in place on every change. The Santa sends up to the
   giftee's own maximum (`signups.max_recos`, 1–3) via the MAL search wizard,
   with an optional **note** (`recos.note`) that rides on the pick; each pick
-  lands as a transient card with **[Thank you!😊]** / **[Sorry😞]**.
+  lands as a transient card with **[Thank you!😊]** / **[Skip]**.
   Accepting removes the card (the anime moves into the panel) and can still
   be undone through the panel's **[I'll change my mind😞]** until Launch.
   Declining spends the per-person budget (**0–9**, Set Basics), keeps the
@@ -202,7 +202,7 @@ Everything happens on the two pinned panels:
 
 1. **Connect Google** (manager panel) → **New Event** → **Set Basics**
    (**Session** name, optional **Theme** — shown to participants everywhere —
-   and the **Sorry😞 budget (0–9)**; how many anime each person wants is
+   and the **number of skips (0–9)**; how many anime each person wants is
    entirely their own call at sign-up, the sign-up deadline and timezone come
    with 📨 Open Sign-Ups, and auto-stop is a ⏰ toggle on the sign-up,
    recommending and running panels) → add up to 8 custom form items (fill-in or MCQ, optional
@@ -242,7 +242,7 @@ Everything happens on the two pinned panels:
      bot, it never transitions state by itself.
 4. **RECOMMENDING**: Santas fill every slot via the MAL wizard; giftees accept
    (**Thank you!😊** — reversible via the red **I changed my mind to decline
-   it😞** until Launch) or decline (**Sorry😞**, at most the drafted budget;
+   it😞** until Launch) or decline (**Skip**, at most the drafted budget;
    declined titles can't be re-picked; a spent budget removes the decline
    buttons). The sheet's **Recommendation / Rec. Status** columns update live;
    the panel shows both totals — **participants** with an accepted anime and

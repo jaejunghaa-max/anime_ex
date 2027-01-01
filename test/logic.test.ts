@@ -339,7 +339,7 @@ describe('thread cards (v6: one embed, one review doc per anime)', () => {
     // The header counts approvals against the reader's own maximum…
     expect(d).toContain('🎁 **Recommendations you got** (1 approved / 3 at most)');
     // …and the budget closes the list rather than heading it.
-    expect(d.trimEnd().endsWith('**2** Sorry😞s left')).toBe(true);
+    expect(d.trimEnd().endsWith('**2** skips left')).toBe(true);
   });
 
   it('trims the giftee answers, never the reader own section, when over the cap', () => {
@@ -359,7 +359,7 @@ describe('thread cards (v6: one embed, one review doc per anime)', () => {
     expect(d.length).toBeLessThanOrEqual(4096);
     expect(d).toContain('**2. Approve anime you want to review**');
     expect(d).toContain('Kaiba');
-    expect(d).toContain('Sorry😞s left');
+    expect(d).toContain('skips left');
   });
 
   it('carries no per-pick accept buttons — the pick card is where you answer', () => {
@@ -507,7 +507,7 @@ describe('timingSafeEqual (shared-secret comparison)', () => {
   });
 });
 
-describe('the Sorry😞s-left column (the decline count has no other home)', () => {
+describe('the Skips-left column (the decline count has no other home)', () => {
   const items: FormItem[] = [{
     item_id: 1, event_id: 1, position: 1, label: 'Genre',
     type: 'FIB', description: null, options_json: null, visible_to_recommender: 1,
@@ -524,7 +524,7 @@ describe('the Sorry😞s-left column (the decline count has no other home)', () 
 
   it('is headed and positioned to match the data row', () => {
     const header = headerRow(items, 1);
-    expect(header[layoutOf(items, 1).declinesCol - 1]).toBe('Sorry😞s left');
+    expect(header[layoutOf(items, 1).declinesCol - 1]).toBe('Skips left');
   });
 
   it('reports the remaining budget and never goes negative', () => {

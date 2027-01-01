@@ -5,7 +5,7 @@ are **hand-picked recommendations**. You sign up with a link to your
 MAL/AniList; the bot secretly matches everyone in loops. You study *your*
 person's list and recommend anime just for them — **you decide how many you
 want to receive** (up to 3, a maximum, not a quota) — while your own Secret
-Santa picks for you. Don't like the pick? Send it back with **Sorry😞**
+Santa picks for you. Don't like the pick? Send it back with **Skip**
 (a limited number of times!). Once every pick is locked in, everyone watches
 their full season, writes a review in a Google Doc, and rates it out of 10.
 Who picked what for whom stays secret until the reveal at the end.
@@ -94,7 +94,7 @@ Santa of, with their info as a simple list:
 > 🎁 **Recommendations you got** (1 approved / 2 at most)
 > • Love Live! (2013) — approved 😊
 > • Dandadan (2024) — waiting for your reply ⏳
-> **1** Sorry😞 left
+> **1** Skip left
 >
 > `[🎯 Recommend an anime]` `[I'll change my mind😞]`
 
@@ -125,22 +125,22 @@ buttons:
 
 - **Thank you!😊** — accepts it. The card disappears and the anime moves into
   the **🎁 Anime you approved** list on your status panel.
-- **Sorry😞** — sends it back and your Santa can pick again. Declining spends
-  one of your Sorry😞s; the manager sets how many you get, and the budget
+- **Skip** — sends it back and your Santa can pick again. Declining spends
+  one of your skips; the manager sets how many you get, and the budget
   covers all your picks together. Once they're spent, the decline buttons
   disappear.
 
 Changed your mind about something you accepted? The status panel's
 **I'll change my mind😞** button lets you send an approved anime back (while
-you still have a Sorry😞 and until the manager launches).
+you still have a skip and until the manager launches).
 
 Picks that are still unanswered when the manager launches lock in
 automatically. At launch, everything is final.
 
 If the manager adds or removes someone mid-way, the people next to that spot
 in the loop get a short notice in their thread: a new person to pick for, or
-a new Secret Santa — in which case the picks you had are cleared, your Sorry😞
-budget comes back in full, and a fresh pick follows.
+a new Secret Santa — in which case the picks you had are cleared, your skip
+count comes back in full, and a fresh pick follows.
 
 ### The event itself
 
@@ -212,7 +212,7 @@ anime:
 **DRAFTING — build the sign-up form**
 - **⚙ Set Basics** — the **Session** (the event's name), an optional
   **Theme** (what picks should aim for — shown to everyone: panels, the
-  sign-up announcement, and the mission/pick cards), and the **Sorry😞 budget
+  sign-up announcement, and the mission/pick cards), and the **skip limit
   (0–9)**: how many times each participant may send a pick back. `0` means
   first pick = final; `1`–`2` is the sweet spot for most groups. How many
   anime each person wants is **not** yours to set — it's their own choice at
@@ -334,7 +334,7 @@ accepted out of everything people asked for.
 - **🔄 Refresh** — queues a repaint; the panel and sheet update within a
   minute or two.
   The per-person detail — who was picked what, ✅/⏳/😞 per pick, and how many
-  Sorry😞s each person has left — lives in the sheet's **Sorry😞s left** and
+  skips each person has left — lives in the sheet's **Skips left** and
   **Recommendation / Rec. Status** columns.
 - **⏰ Auto-stop** — ON locks every ⏳ pending pick at the recommendation
   deadline, so the back-and-forth ends on time. Launching stays your call.
@@ -360,8 +360,8 @@ accepted out of everything people asked for.
   changes, because the loop is a chain: taking a link out (or putting one
   in) re-pairs the two people on either side. Picks that crossed a changed
   link are **removed** (they were made for a different person; the reveal
-  has to stay true), and the person who received them gets their Sorry😞
-  budget back. The confirm applies it: the sheet is rewritten, removed
+  has to stay true), and the person who received them gets their skip
+  count back. The confirm applies it: the sheet is rewritten, removed
   threads are deleted, stale pick cards disappear, the affected people get a
   short notice and a refreshed panel, and a new participant gets their
   thread and mission — batched, a minute or two. Row order and the Group
@@ -456,7 +456,7 @@ automatically if it drifts.
 | *your custom items* | bot (or you, on an added row) | answers (🔒 marks hidden ones) |
 | **Group** | **you** (during Matching; and on a row you add) | loop membership — positive integer, blank = 1 |
 | Secret Santa | bot | derived from row order (the next row picks for this one) — never edit |
-| Sorry😞s left | bot | how many more times that person may send a pick back |
+| Skips left | bot | how many more times that person may send a pick back |
 | Recommendation *k* | bot | their *k*-th live pick (declined ones don't take a column) |
 | Rec. Status *k* | bot | `⏳ awaiting reply` / `✅ accepted` / `⏩ locked at launch` (blank if that slot holds no pick) |
 | Rating *k* | bot | the participant's ⭐/10 for that anime |
@@ -515,7 +515,7 @@ You choose your own maximum (1–3) at sign-up; your Santa sees it on their
 mission panel and may send fewer. You recommend for someone else up to *their*
 maximum.
 
-**I used up my Sorry😞s. Can I still decline?**
+**I used up my skips. Can I still decline?**
 No — declining (even of a pick you first accepted) spends the budget, which
 is shared across all your picks; when it's gone the decline buttons disappear. You can still press
 **Thank you!😊**; either way the pick locks in at launch. Choose your
@@ -523,7 +523,7 @@ declines wisely.
 
 **I said Thank you!😊 but changed my mind.**
 Press the red **I changed my mind to decline it😞** on the card in your
-thread — it works until the manager launches, as long as you have Sorry😞s
+thread — it works until the manager launches, as long as you have skips
 left.
 
 **My giftee declined everything and now won't respond.**

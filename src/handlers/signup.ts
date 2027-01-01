@@ -328,7 +328,7 @@ function summaryCard(
 /** [✅ Confirm Sign-Up] → upsert signup + sheet row + throttled panel count. */
 export async function signupConfirm(c: HCtx): Promise<Response> {
   const e = c.event;
-  if (!e || e.state !== 'SIGNUP_OPEN') return stale(c, 'Sign-ups closed before you confirmed — sorry!');
+  if (!e || e.state !== 'SIGNUP_OPEN') return stale(c, 'Sign-ups closed before you confirmed.');
   const draft = await loadDraft(c, e.event_id);
   const answers = parseJson<Record<string, string>>(draft?.partial_answers_json ?? null, {});
   const raw = (answers[LINK_KEY] ?? '').trim();

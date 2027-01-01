@@ -135,7 +135,7 @@ export function basicsModal(c: HCtx): Response {
       placeholder: 'Nostalgia / hidden gems / movies only…',
       description: 'What the picks should aim for — shown to everyone',
     }),
-    modalText('declines', 'Sorry😞 budget per person (0–9)', {
+    modalText('declines', 'Skips per person (0–9)', {
       value: String(e.max_declines), max: 1,
       description: 'How many recommendations each participant may send back',
     }),
@@ -151,7 +151,7 @@ export async function basicsSubmit(c: HCtx): Promise<Response> {
   const declinesRaw = (f.get('declines') ?? '').trim();
   if (!topic) return respond.ephemeral({ content: '⚠ The Session name cannot be empty.' });
   if (!/^[0-9]$/.test(declinesRaw)) {
-    return respond.ephemeral({ content: '⚠ The Sorry😞 budget must be a single digit **0–9**. Reopen **Set Basics** and try again.' });
+    return respond.ephemeral({ content: '⚠ The number of skips must be a single digit **0–9**. Reopen **Set Basics** and try again.' });
   }
   const maxDeclines = parseInt(declinesRaw, 10);
   await c.env.DB.prepare(

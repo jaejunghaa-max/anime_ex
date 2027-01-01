@@ -242,7 +242,7 @@ function stagePanel(
           description:
             `**Session:** ${e.topic ?? '*not set*'}\n` +
             `**Theme:** ${e.theme ?? '*none*'}\n` +
-            `**Sorry😞 budget:** **${e.max_declines}** per person` +
+            `**Skips:** **${e.max_declines}** per person` +
             googleWarning(guild) +
             `\n\n**Sign-up form**:\n${itemLines}\n\n` +
             `*The sign-up deadline and timezone are set when you press 📨 Open Sign-Ups.*`,
@@ -460,7 +460,7 @@ const howItWorks = (maxDeclines: number): string =>
   'You’ll be secretly assigned another participant — study their list and recommend for them, ' +
   'while your own Secret Santa picks for you. ' +
   (maxDeclines > 0
-    ? `Not feeling a pick? Send it back with Sorry😞 (up to **${maxDeclines}** time${maxDeclines > 1 ? 's' : ''}). `
+    ? `Not feeling a pick? Send it back with Skip (up to **${maxDeclines}** time${maxDeclines > 1 ? 's' : ''}). `
     : 'The pick you receive is final — trust your Santa. ') +
   'Then watch the full season and write a review in a Google Doc by the deadline. ' +
   'Who picked yours stays secret until the reveal. 🎁';
@@ -535,7 +535,7 @@ function participantStage(
           title: `${title} — ${e.topic}`,
           description:
             themeLine(e) +
-            `🎯 **Recommendation time!** Pick anime for your person, and answer each pick you receive with **Thank you!😊** or **Sorry😞**` +
+            `🎯 **Recommendation time!** Pick anime for your person, and answer each pick you receive with **Thank you!😊** or **Skip**` +
             `${e.max_declines > 0 ? ` (you can decline up to **${e.max_declines}** time${e.max_declines > 1 ? 's' : ''}, even after accepting — until launch)` : ''}.\n` +
             (e.reco_deadline
               ? `⏰ **Deadline:** ${ts(e.reco_deadline)} (${ts(e.reco_deadline, 'R')})` +

@@ -94,7 +94,7 @@ export interface EventRow {
   closed_at?: number | null;
   reminder_days: string;
   dm_mirror: number;
-  /** v3: how many times each participant may "Sorry😞" a recommendation (0–9). */
+  /** v3: how many times each participant may "Skip" a recommendation (0–9). */
   max_declines: number;
   /** The @everyone sign-up announcement, so Abort can clean it up. */
   announce_msg_id: string | null;
@@ -198,7 +198,7 @@ export interface SignupRow {
   answers_json: string;
   row_order: number | null;
   group_no: number;
-  /** Sorry😞 budget spent, counted per person across all slots. */
+  /** Skips spent, counted per person across all slots. */
   declines_used: number;
   reco_card_posted: number;
   thread_id: string | null;

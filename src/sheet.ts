@@ -51,7 +51,7 @@ export interface Layout {
   wantsCol: number;
   groupCol: number;
   santaCol: number;
-  /** Per-person Sorry😞 budget remaining — the decline count has no other home. */
+  /** Per-person skips remaining — the decline count has no other home. */
   declinesCol: number;
   /** First column of slot 1's block (Recommendation / Rec. Status / Rating). */
   recoCol: number;
@@ -93,7 +93,7 @@ export function layoutOf(items: FormItem[], maxRecos = 1): Layout {
     wantsCol: FIXED,              // E — editable: a row's pick maximum
     groupCol: FIXED + k + 1,      // manager-editable loop membership
     santaCol: FIXED + k + 2,      // derived: next row within the group
-    declinesCol: FIXED + k + 3,   // derived: Sorry😞s the person has left
+    declinesCol: FIXED + k + 3,   // derived: skips the person has left
     recoCol,                      // slot 1 starts here; slot j at recoCol + (j-1)*PER_RECO
     linkCol: recoCol + 3,         // slot 1's Review Link
     lengthCol: recoCol + 4,       // slot 1's Review Length
@@ -119,7 +119,7 @@ export function headerRow(items: FormItem[], maxRecos = 1): string[] {
   return [
     HEADER.rowNo, HEADER.userId, HEADER.name, HEADER.link, HEADER.wants,
     ...items.map(itemHeader),
-    HEADER.group, 'Secret Santa', 'Sorry😞s left', ...recoHeaders,
+    HEADER.group, 'Secret Santa', 'Skips left', ...recoHeaders,
   ];
 }
 
@@ -207,7 +207,7 @@ export function recoCell(r: Pick<RecoRow, 'title' | 'year'> | undefined): string
 
 /** Rec. Status cell — mirrors the approve/decline state machine. An empty slot
  *  stays empty: the decline count belongs to the person, not to a slot that
- *  holds no pick, so it lives in its own "Sorry😞s left" column. */
+ *  holds no pick, so it lives in its own "Skips left" column. */
 export function recoStatusCell(
   r: Pick<RecoRow, 'status' | 'final_via'> | undefined,
 ): string {
@@ -236,7 +236,7 @@ export function scoreCell(r: Pick<RecoRow, 'score'> | undefined): string | numbe
   return r?.score ?? '';
 }
 
-/** How many Sorry😞s this participant may still spend. */
+/** How many skips this participant may still spend. */
 export const declinesLeftCell = (
   s: Pick<SignupRow, 'declines_used'>, event: Pick<EventRow, 'max_declines'>,
 ): number => Math.max(0, event.max_declines - s.declines_used);
@@ -456,7 +456,7 @@ export async function writeRecoRows(
     .bind(event.event_id).first<{ n: number }>();
   const slots = Math.min(MAX_PICKS, Math.max(1, widest?.n ?? 1));
   const layout = layoutOf(items, slots);
-  // Starts one column early: declines_used changes on every Sorry😞, so the
+  // Starts one column early: declines_used changes on every Skip, so the
   // budget cell has to travel with the block that a decline rewrites.
   const from = colLetter(layout.declinesCol);
   const to = colLetter(slotCol(layout, slots) + PER_RECO - 1);

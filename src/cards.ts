@@ -5,7 +5,7 @@
 // consolidated panel (`statusPanel`) — two numbered missions: who they
 // recommend for, and the picks waiting on their own reply — edited in place on
 // every change. Individual pick cards are transient: they carry the
-// Thank you!/Sorry buttons and disappear once answered.
+// Thank you!/Skip buttons and disappear once answered.
 //
 // All pure state → payload functions; custom_ids carry the owner's user id
 // (and, for per-pick buttons, the reco id) so a click in the wrong thread can
@@ -113,7 +113,7 @@ export function statusPanel(
     mine.length
       ? mine.map((r) => pickBullet(r, 'mine')).join('\n')
       : '*nothing yet — your Secret Santa is still choosing*',
-    `**${declinesLeft}** Sorry😞${declinesLeft === 1 ? '' : 's'} left`,
+    `**${declinesLeft}** skip${declinesLeft === 1 ? '' : 's'} left`,
   ].join('\n');
 
   const buttons: unknown[] = [];
@@ -139,15 +139,15 @@ export function statusPanel(
 /**
  * Posted in the GIFTEE's thread when a pick arrives — transient: accepting
  * removes it (the anime moves into their status panel) and declining turns it
- * into a one-line note. The Sorry button disappears once the budget is spent.
+ * into a one-line note. The Skip button disappears once the budget is spent.
  */
 export function recoCard(
   event: EventRow, giftee: SignupRow, reco: RecoRow,
 ): Record<string, unknown> {
   const left = Math.max(0, event.max_declines - giftee.declines_used);
   const choiceLine = left > 0
-    ? `**Thank you!😊** accepts it · **Sorry😞** sends it back — you can do that **${left}** more time(s).`
-    : `**Thank you!😊** accepts it. *(You have no Sorry😞s left.)*`;
+    ? `**Thank you!😊** accepts it · **Skip** sends it back — you can do that **${left}** more time(s).`
+    : `**Thank you!😊** accepts it. *(You have no skips left.)*`;
   return {
     content: `<@${giftee.user_id}> your Secret Santa picked something for you! 🎁`,
     embeds: [embed({
@@ -163,7 +163,7 @@ export function recoCard(
     })],
     components: [row(...[
       btn(`ax:reco_ok:${giftee.user_id}:${reco.reco_id}`, 'Thank you!😊', Style.SUCCESS),
-      ...(left > 0 ? [btn(`ax:reco_no:${giftee.user_id}:${reco.reco_id}`, 'Sorry😞', Style.DANGER)] : []),
+      ...(left > 0 ? [btn(`ax:reco_no:${giftee.user_id}:${reco.reco_id}`, 'Skip', Style.DANGER)] : []),
       requestBtn(giftee.user_id),
     ])],
   };
@@ -172,7 +172,7 @@ export function recoCard(
 /** One-liner pinged to the Santa when their pick is answered. */
 export const answerNotice = (santa: SignupRow, giftee: SignupRow, reco: RecoRow): Record<string, unknown> => ({
   content: reco.status === 'DECLINED'
-    ? `<@${santa.user_id}> 😞 **${giftee.display_name}** said **Sorry😞** to **${animeLabel(reco)}**.`
+    ? `<@${santa.user_id}> 😞 **${giftee.display_name}** said **Skip** to **${animeLabel(reco)}**.`
     : `<@${santa.user_id}> 🎉 **${giftee.display_name}** said **Thank you!😊** to **${animeLabel(reco)}**.`,
 });
 

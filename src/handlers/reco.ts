@@ -1,7 +1,7 @@
 // RECOMMENDING-phase interactions (v5). Every Santa may send their giftee up
 // to `signups.max_recos` anime — the giftee's own choice at sign-up, and a
 // MAXIMUM, not a quota: one accepted pick is enough for the exchange to
-// launch. Each pick is answered with Thank you!😊 (accepts) or Sorry😞 (sends
+// launch. Each pick is answered with Thank you!😊 (accepts) or Skip (sends
 // it back, spending the per-person decline budget). Accepted picks can still
 // be taken back until Launch, via the status panel's "I'll change my mind😞".
 //
@@ -517,7 +517,7 @@ async function removeCard(c: HCtx, giftee: SignupRow, reco: RecoRow): Promise<vo
 }
 
 /**
- * [Sorry😞] on a pending pick, and the engine behind the status panel's
+ * [Skip] on a pending pick, and the engine behind the status panel's
  * "I'll change my mind😞" for accepted ones. Spends one decline from the
  * per-person budget and frees a slot for the Santa.
  */
@@ -558,7 +558,7 @@ async function declineReco(c: HCtx, ctx: RecoCtx, target: RecoRow, viaPanel: boo
   ).bind(now(), me.signup_id, e.max_declines).run();
   if ((spend.meta.changes ?? 0) === 0) {
     await declineFailed(c, e, me, target, viaPanel,
-      '🔒 You have no Sorry😞s left — this pick stays. You can still accept it with **Thank you!😊**.');
+      '🔒 You have no skips left — this pick stays. You can still accept it with **Thank you!😊**.');
     return;
   }
   // The state subquery closes the launch race: once the event leaves
@@ -579,7 +579,7 @@ async function declineReco(c: HCtx, ctx: RecoCtx, target: RecoRow, viaPanel: boo
   const declined: RecoRow = { ...target, status: 'DECLINED', final_via: null, score: null };
   const left = Math.max(0, e.max_declines - (me.declines_used + 1));
   const note = `😞 You sent **${animeLabel(declined)}** back — ` +
-    (left > 0 ? `**${left}** Sorry😞${left > 1 ? 's' : ''} left.` : `that was your last Sorry😞.`);
+    (left > 0 ? `**${left}** skip${left > 1 ? 's' : ''} left.` : `that was your last skip.`);
   if (viaPanel) {
     await editOriginal(c.env, c.i.token, { content: note, embeds: [], components: [] }).catch(() => {});
     await removeCard(c, me, declined);
@@ -588,7 +588,7 @@ async function declineReco(c: HCtx, ctx: RecoCtx, target: RecoRow, viaPanel: boo
     await editOriginal(c.env, c.i.token, { content: note, embeds: [], components: [] }).catch(() => {});
     await c.env.DB.prepare('UPDATE recos SET msg_id = NULL WHERE reco_id = ?1').bind(target.reco_id).run();
   }
-  // Budget exhausted → the Sorry buttons on any other pending card are now
+  // Budget exhausted → the Skip buttons on any other pending card are now
   // lies; re-render those cards so they match reality.
   if (left === 0) await refreshSiblingCards(c, e, me, target.reco_id);
 
@@ -626,7 +626,7 @@ export async function recoDecline(c: HCtx, ownerArg: string, recoArg: string): P
   if (ctx instanceof Response) return ctx;
   const { e, me, myRecos } = ctx;
   if (me.declines_used >= e.max_declines) {
-    return respond.ephemeral({ content: '🔒 You have no Sorry😞s left — you can\'t send this one back.' });
+    return respond.ephemeral({ content: '🔒 You have no skips left — you can\'t send this one back.' });
   }
   const target = targetReco(myRecos, recoArg);
   if (!target || target.status === 'DECLINED') {
@@ -644,7 +644,7 @@ export async function recoUndoMenu(c: HCtx, ownerArg: string): Promise<Response>
   if (ctx instanceof Response) return ctx;
   const { e, me, myRecos } = ctx;
   if (me.declines_used >= e.max_declines) {
-    return respond.ephemeral({ content: '🔒 You have no Sorry😞s left — your picks stay as they are.' });
+    return respond.ephemeral({ content: '🔒 You have no skips left — your picks stay as they are.' });
   }
   const accepted = finalRecos(myRecos);
   if (accepted.length === 0) {
@@ -652,7 +652,7 @@ export async function recoUndoMenu(c: HCtx, ownerArg: string): Promise<Response>
   }
   return respond.ephemeral({
     content: `😞 Which one should go back? Your Santa will pick a replacement. ` +
-      `(**${Math.max(0, e.max_declines - me.declines_used)}** Sorry😞 left.)`,
+      `(**${Math.max(0, e.max_declines - me.declines_used)}** skips left.)`,
     components: [row(stringSelect(`ax:reco_undo_pick:${me.user_id}`, 'Send one back…',
       accepted.map((r) => ({ label: truncate(animeLabel(r), 100), value: String(r.reco_id) })),
     ))],

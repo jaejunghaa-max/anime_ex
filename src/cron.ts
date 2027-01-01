@@ -272,10 +272,10 @@ async function deliverReminders(env: Env, cfg: Cfg): Promise<number> {
       if (pending.length > 0) {
         const canDecline = r.declines_used < r.max_declines;
         const titles = pending.map((x) => `**${x.title}**`).join(', ');
-        parts.push(`🎁 ${titles} ${pending.length > 1 ? 'are' : 'is'} waiting for your reply — **Thank you!😊** accepts${canDecline ? ', **Sorry😞** sends back' : ''}.`);
+        parts.push(`🎁 ${titles} ${pending.length > 1 ? 'are' : 'is'} waiting for your reply — **Thank you!😊** accepts${canDecline ? ', **Skip** sends back' : ''}.`);
         const first = pending[0]!;
         buttons.push(btn(`ax:reco_ok:${r.user_id}:${first.reco_id}`, 'Thank you!😊', Style.SUCCESS));
-        if (canDecline) buttons.push(btn(`ax:reco_no:${r.user_id}:${first.reco_id}`, 'Sorry😞', Style.DANGER));
+        if (canDecline) buttons.push(btn(`ax:reco_no:${r.user_id}:${first.reco_id}`, 'Skip', Style.DANGER));
       }
       text = `📣 A nudge from your event manager:\n${parts.join('\n')}`;
       if (r.reco_deadline) {
