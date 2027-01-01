@@ -14,6 +14,7 @@ import {
   orderedSignups, pendingRecos, recosOf, transition,
 } from '../db';
 import { repostPanels } from '../panels';
+import { noteDeadlineSet } from '../pings';
 import { LINK_DESC_DEFAULT, LINK_LABEL_DEFAULT } from './signup';
 import { createSpreadsheet, driveDelete, isConnected, sheetUrl } from '../google';
 // Sheet writes before the recommendation phase carry no slots (none exist
@@ -443,6 +444,7 @@ export async function openSignupsSubmit(c: HCtx): Promise<Response> {
   await c.env.DB.prepare(
     'UPDATE events SET signup_deadline = ?1, tz = ?2, signup_banner_flipped = 0, updated_at = ?3 WHERE event_id = ?4',
   ).bind(deadline, tz, now(), e.event_id).run();
+  await noteDeadlineSet(c.env, e.event_id, 'signup', deadline);
   return respond.ephemeral({
     content:
       `📨 **Open sign-ups for ${e.topic}?**\n` +
@@ -762,6 +764,7 @@ export async function recoStartSubmit(c: HCtx): Promise<Response> {
   await c.env.DB.prepare(
     'UPDATE events SET reco_deadline = ?1, tz = ?2, reco_banner_flipped = 0, updated_at = ?3 WHERE event_id = ?4',
   ).bind(deadline, tz, now(), e.event_id).run();
+  await noteDeadlineSet(c.env, e.event_id, 'reco', deadline);
   const n = await countSignups(c.env, e.event_id);
   return respond.ephemeral({
     content:
@@ -994,6 +997,7 @@ export async function launchSubmit(c: HCtx): Promise<Response> {
   await c.env.DB.prepare(
     'UPDATE events SET review_deadline = ?1, tz = ?2, dm_mirror = ?3, updated_at = ?4 WHERE event_id = ?5',
   ).bind(deadline, tz, mirror, now(), e.event_id).run();
+  await noteDeadlineSet(c.env, e.event_id, 'review', deadline);
   const n = await countSignups(c.env, e.event_id);
   const agg = await peopleCounts(c, e.event_id);
   const pending = agg.pending;

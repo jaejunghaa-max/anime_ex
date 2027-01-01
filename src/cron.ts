@@ -10,6 +10,7 @@ import {
 } from './db';
 import { drainJobs } from './jobs';
 import { repaintPanels } from './panels';
+import { deadlinePings } from './pings';
 import { adoptSignupOrder } from './validate';
 import { buildLoops, now, truncate, ts, type LoopMap } from './util';
 
@@ -19,6 +20,8 @@ export async function cronTick(env: Env, cfg: Cfg, scheduledTimeMs: number): Pro
   // Cheap always-on checks; per-guild failures stay isolated.
   await repaintDirtyPanels(env, cfg).catch((e) => console.error('dirty panels', e));
   if (minute % 15 === 0) {
+    // Before deadlineChecks, which moves auto-stopped events on.
+    await deadlinePings(env).catch((e) => console.error('deadline pings', e));
     await deadlineChecks(env, cfg).catch((e) => console.error('deadline checks', e));
   }
   if (minute === 7) {

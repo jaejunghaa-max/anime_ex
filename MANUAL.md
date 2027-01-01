@@ -224,8 +224,15 @@ anime:
 - **📨 Open Sign-Ups** — asks for the **sign-up deadline and timezone**, then
   confirms. Creates the spreadsheet, opens the participant panel, and
   flips the participant panel to "sign-ups open". **The bot never pings
-  @everyone** — announce it yourself, however your server likes it.
+  participants with @everyone** — announce it yourself, however your server
+  likes it.
 - **🗑 Discard** deletes the draft.
+
+**Deadline pings** — the bot posts `@everyone` in the manager channel 24 hours
+before each sign-up, recommendation and review deadline, and again once it
+passes (checked every 15 minutes). A deadline set less than 24 hours ahead only
+gets the second one. The bot's role needs **Mention @everyone, @here, and All
+Roles**; without it the message still posts but notifies nobody.
 
 **SIGNUP_OPEN**
 - The panel shows the live count and links the sheet in its body (as every

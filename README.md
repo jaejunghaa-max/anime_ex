@@ -158,7 +158,9 @@ npm run deploy
 > next tick. `0011` records the gallery message ids for Abort. `0012` adds
 > `recos.note` (the Santa's note); the sheet gains an **Anime wanted** column
 > at the same time — an existing sheet picks the new layout up on its next
-> rewrite, and until then the bot reads its columns by header name.
+> rewrite, and until then the bot reads its columns by header name. `0013`
+> records which manager deadline pings were sent; also give the bot's role
+> **Mention @everyone** so they notify.
 
 ### 3. Google Cloud OAuth client
 
