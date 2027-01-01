@@ -241,6 +241,12 @@ Google and review-channel check, and links to the spreadsheet, the review folder
 and the last five finished exchanges. Use **📁 Review Folder** (Running or after
 the reveal) to paste the folder link; the bot only links to it.
 
+**📚 History** (participant panel) — anyone can press it, and only they see the
+result: the shows from the last five finished exchanges (and the current one
+once revealed), which of them got a review in a document, and the review folder
+links. Who gave or got a show is not listed. Folder access still depends on how
+the folder is shared in Drive.
+
 **Default title** — **⚙ Set Basics** pre-fills the name from when the event was
 created: `2027-1 Spring` (January–April), `2027-2 Summer` (May–August) or
 `2027-3 Fall` (September–December). Edit it to anything you like.

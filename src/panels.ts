@@ -462,6 +462,16 @@ const howItWorks = (maxDeclines: number): string =>
 export function renderParticipantPanel(
   event: EventRow | null, stats: PanelStats,
 ): Record<string, unknown> {
+  const panel = participantStage(event, stats);
+  return {
+    ...panel,
+    components: [...(panel.components as unknown[]), row(btn('ax:history', '📚 History'))],
+  };
+}
+
+function participantStage(
+  event: EventRow | null, stats: PanelStats,
+): Record<string, unknown> {
   const title = '🎁 Anime Exchange';
   if (!event || event.state === 'DRAFTING') {
     return {

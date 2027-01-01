@@ -13,6 +13,7 @@ import * as reco from './reco';
 import * as deadline from './deadline';
 import * as requests from './requests';
 import * as folder from './folder';
+import { showHistory } from './history';
 import * as reviews from './reviews';
 import * as su from './signup';
 
@@ -21,7 +22,7 @@ const PARTICIPANT_ACTIONS = new Set([
   'signup', 'signup_again', 'signup_cont', 'signup_confirm', 'signup_restart', 'signup_force',
   'edit_signup', 'withdraw', 'score', 'cancel',
   'reco', 'reco_pick', 'reco_again', 'reco_send', 'reco_ok', 'reco_no',
-  'reco_undo', 'reco_undo_pick', 'req', 'req_reply',
+  'reco_undo', 'reco_undo_pick', 'req', 'req_reply', 'history',
 ]);
 const PARTICIPANT_MODALS = new Set(['signup_a', 'signup_b', 'score', 'reco_kw', 'reco_send', 'req_send', 'req_answer']);
 
@@ -166,6 +167,7 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
     case 'reco_again': return reco.recoAgain(c);
     case 'reco_send': return reco.recoSend(c);
     case 'req': return requests.requestModal(c, arg);
+    case 'history': return showHistory(c);
     case 'req_reply': return requests.replyModal(c, arg2);
     case 'reco_ok': return reco.recoApprove(c, arg, arg2);
     case 'reco_no': return reco.recoDecline(c, arg, arg2);

@@ -160,7 +160,7 @@ npm run deploy
 > at the same time — an existing sheet picks the new layout up on its next
 > rewrite, and until then the bot reads its columns by header name. `0013`
 > records which manager deadline pings were sent; also give the bot's role
-> **Mention @everyone** so they notify. `0014` adds the review channel setting, `0015` the thread keep-alive marker, `0016` recipients' requests, `0017` the review folder link and exchange history.
+> **Mention @everyone** so they notify. `0014` adds the review channel setting, `0015` the thread keep-alive marker, `0016` recipients' requests, `0017` the review folder link and exchange history, `0018` the shows in that history.
 
 ### 3. Google Cloud OAuth client
 
