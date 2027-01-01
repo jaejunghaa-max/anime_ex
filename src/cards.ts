@@ -229,6 +229,7 @@ export function animeCard(r: RecoRow): Record<string, unknown> {
         (r.final_via === 'FORCED'
           ? '\n*Locked in at launch — this one was still waiting on your reply.*'
           : '') +
+        (r.score !== null ? `\n\n⭐ **Your rating:** ${r.score}/10` : '') +
         // Spelled out as well as on the button, so it can be seen and copied.
         (r.doc_url ? `\n\n📝 **Your review document:**\n${r.doc_url}` : ''),
       image: r.image ?? undefined,

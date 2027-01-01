@@ -158,6 +158,7 @@ Once the picking is done, the manager launches. Your thread gets the
   deadline; the links stay in your thread permanently.
 - **⭐ Rate: {anime}** — rate that one anime (1–10); pick "— no rating —" to
   clear it and come back later. Changeable until the manager finishes the event.
+  Your rating is then shown on that anime's panel.
 
 Reminders arrive in this thread as the deadline approaches (and optionally by
 DM, if the manager enabled mirroring). You count as "started" once your doc

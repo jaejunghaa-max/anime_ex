@@ -7,7 +7,8 @@
 
 import type { DraftRow, EventRow, FormItem } from '../types';
 import { modalFields } from '../types';
-import { btn, editOriginal, embed, modalSelect, modalText, postMessage, respond, row, Style } from '../discord';
+import { animeCard } from '../cards';
+import { btn, editMessage, editOriginal, embed, modalSelect, modalText, postMessage, respond, row, Style } from '../discord';
 import type { RecoRow, SignupRow } from '../types';
 import { activeRecos, answersOf, countSignups, getItems, getSignup, optionsOf, orderedSignups } from '../db';
 import { MAX_PICKS, rewriteSheet, sheetSlots, writeRecoCells, writeRecoCellsByUserId, writeSignupRow } from '../sheet';
@@ -489,6 +490,15 @@ export async function rateSubmit(c: HCtx): Promise<Response> {
     const score = v === 0 ? null : v;                        // 0 = clear it
     if (score === r.score) continue;
     updates.push({ ...r, score });
+  }
+  // The form came from that anime's panel, so the panel can be redrawn in place
+  // (also when nothing changed, for a panel drawn before ratings showed on it).
+  const rated = mine.filter((r) => fields.has(`score:${r.reco_id}`));
+  const card = rated.length === 1 ? rated[0]! : null;
+  if (card && c.i.channel_id && c.i.message?.id) {
+    const latest = updates.find((r) => r.reco_id === card.reco_id) ?? card;
+    c.ec.waitUntil(editMessage(c.env, c.i.channel_id, c.i.message.id, animeCard(latest))
+      .catch((err: unknown) => console.error('rating panel update failed', err)));
   }
   if (updates.length === 0) {
     return respond.ephemeral({ content: '⭐ Nothing changed — your ratings stay as they were.' });
