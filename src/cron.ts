@@ -297,6 +297,8 @@ async function deliverReminders(env: Env, cfg: Cfg): Promise<number> {
       deadlineLine = `\nDeadline: ${ts(deadline)} (${ts(deadline, 'R')})`;
       // One doc per anime (v6) — one button each, named when there are several.
       const docs = live.filter((x) => x.doc_url);
+      // The links are spelled out too, not only behind the buttons.
+      text += docs.map((x) => `\n📝 ${x.title ?? 'Your anime'}: ${x.doc_url}`).join('');
       components = docs.length
         ? [row(...docs.map((x) => linkBtn(
             x.doc_url!,

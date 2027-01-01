@@ -154,7 +154,7 @@ Once the picking is done, the manager launches. Your thread gets the
 - **One panel per anime** below that — cover, type, episodes, MAL link — each
   with its own two buttons:
 - **📝 Review: {anime}** — each anime gets **its own Google Doc**, on its own
-  panel next to its Rate button. Write each review any time before the
+  panel next to its Rate button, with the link also written out in the panel. Write each review any time before the
   deadline; the links stay in your thread permanently.
 - **⭐ Rate: {anime}** — rate that one anime (1–10); pick "— no rating —" to
   clear it and come back later. Changeable until the manager finishes the event.
