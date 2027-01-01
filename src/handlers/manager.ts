@@ -23,7 +23,7 @@ import { MAX_ITEMS, SHEET_COLUMNS, rewriteSheet, rewriteSheetFromDb, writeHeader
 import { adoptSignupOrder, runValidate, validateReport } from '../validate';
 import { applyRosterPlan, buildRosterPlan, rosterReport } from '../roster';
 import { enqueuePrepare } from '../jobs';
-import {
+import { defaultTitle,
   dealSizes, epochToZoned, isValidTz, now, randomHex, shuffled, ts, zonedToEpoch,
 } from '../util';
 import { bg, HCtx, repaint, stale } from './common';
@@ -126,7 +126,8 @@ export function basicsModal(c: HCtx): Response {
   // are the act of opening, not part of the draft's identity.
   return respond.modal('axm:basics', 'Event basics', [
     modalText('topic', 'Session', {
-      value: e.topic ?? '', max: 100, placeholder: 'Fall 2026 Exchange',
+      value: e.topic ?? defaultTitle(e.created_at, e.tz ?? DEFAULT_TZ), max: 100,
+      placeholder: '2027-1 Spring',
       description: 'The name of this event',
     }),
     modalText('theme', 'Theme (optional)', {

@@ -335,3 +335,15 @@ export function parseIdList(json: string): string[] {
     return [];
   }
 }
+
+/**
+ * The pre-filled event name: "2027-1 Spring". Year first and a season number,
+ * so a by-name sort is calendar order. No Winter: January–April is Spring,
+ * May–August Summer, September–December Fall.
+ */
+export function defaultTitle(epoch: number, tz: string): string {
+  const date = epochToZoned(epoch, tz);
+  const month = Number(date.slice(5, 7));
+  const season = month <= 4 ? '1 Spring' : month <= 8 ? '2 Summer' : '3 Fall';
+  return `${date.slice(0, 4)}-${season}`;
+}

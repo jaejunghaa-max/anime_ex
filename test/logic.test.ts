@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
+import { defaultTitle,
   buildLoops, chunkLines, dealSizes, epochToZoned, isValidTz, loopsPhrase, normalizeListUrl,
   sanitizeName, shuffled, timingSafeEqual, zonedToEpoch,
 } from '../src/util';
@@ -882,5 +882,16 @@ describe('a note travels with a recommendation', () => {
     expect(parseCleanup('not json')).toEqual({ cards: [], posts: [] });
     expect(parseCleanup(JSON.stringify({ cleanup: { cards: [{ ch: 'a', id: 'b' }, { ch: 1 }], posts: [{ ch: 'a', content: 'hi' }, null] } })))
       .toEqual({ cards: [{ ch: 'a', id: 'b' }], posts: [{ ch: 'a', content: 'hi' }] });
+  });
+});
+
+describe('default event title', () => {
+  const at = (iso: string) => defaultTitle(Date.parse(iso) / 1000, 'America/Chicago');
+  it('is year-first, numbered, with no winter', () => {
+    expect(at('2027-01-15T12:00:00Z')).toBe('2027-1 Spring');
+    expect(at('2027-05-15T12:00:00Z')).toBe('2027-2 Summer');
+    expect(at('2027-12-15T12:00:00Z')).toBe('2027-3 Fall');
+    // Still New Year's Eve in Chicago.
+    expect(at('2027-01-01T03:00:00Z')).toBe('2026-3 Fall');
   });
 });

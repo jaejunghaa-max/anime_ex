@@ -234,6 +234,10 @@ passes (checked every 15 minutes). A deadline set less than 24 hours ahead only
 gets the second one. The bot's role needs **Mention @everyone, @here, and All
 Roles**; without it the message still posts but notifies nobody.
 
+**Default title** — **⚙ Set Basics** pre-fills the name from when the event was
+created: `2027-1 Spring` (January–April), `2027-2 Summer` (May–August) or
+`2027-3 Fall` (September–December). Edit it to anything you like.
+
 **SIGNUP_OPEN**
 - The panel shows the live count and links the sheet in its body (as every
   later state does — `Sheet: https://…`); **🔄 Refresh** updates the count
