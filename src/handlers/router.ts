@@ -11,6 +11,7 @@ import { handleSetup, isAdmin } from './setup';
 import * as mgr from './manager';
 import * as reco from './reco';
 import * as deadline from './deadline';
+import * as requests from './requests';
 import * as reviews from './reviews';
 import * as su from './signup';
 
@@ -19,9 +20,9 @@ const PARTICIPANT_ACTIONS = new Set([
   'signup', 'signup_again', 'signup_cont', 'signup_confirm', 'signup_restart', 'signup_force',
   'edit_signup', 'withdraw', 'score', 'cancel',
   'reco', 'reco_pick', 'reco_again', 'reco_send', 'reco_ok', 'reco_no',
-  'reco_undo', 'reco_undo_pick',
+  'reco_undo', 'reco_undo_pick', 'req', 'req_reply',
 ]);
-const PARTICIPANT_MODALS = new Set(['signup_a', 'signup_b', 'score', 'reco_kw', 'reco_send']);
+const PARTICIPANT_MODALS = new Set(['signup_a', 'signup_b', 'score', 'reco_kw', 'reco_send', 'req_send', 'req_answer']);
 
 export async function routeInteraction(
   env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction,
@@ -94,6 +95,8 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
       case 'score': return su.rateSubmit(c);
       case 'reco_kw': return reco.recoModalKw(c);
       case 'reco_send': return reco.recoSendSubmit(c);
+      case 'req_send': return requests.requestSubmit(c, arg);
+      case 'req_answer': return requests.replySubmit(c, arg);
       default: return stale(c, 'This form is from an older version.');
     }
   }
@@ -159,6 +162,8 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
     case 'reco_pick': return reco.recoPick(c);
     case 'reco_again': return reco.recoAgain(c);
     case 'reco_send': return reco.recoSend(c);
+    case 'req': return requests.requestModal(c, arg);
+    case 'req_reply': return requests.replyModal(c, arg2);
     case 'reco_ok': return reco.recoApprove(c, arg, arg2);
     case 'reco_no': return reco.recoDecline(c, arg, arg2);
     case 'reco_undo': return reco.recoUndoMenu(c, arg);

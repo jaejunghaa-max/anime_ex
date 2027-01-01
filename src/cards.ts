@@ -67,6 +67,9 @@ function fitPanel(head: string, answers: string | null, rest: string[]): string 
   return assemble(budget >= 40 ? truncate(answers, budget) : '• *(answers too long to show here — see the sheet)*');
 }
 
+const requestBtn = (userId: string) =>
+  btn(`ax:req:${userId}`, '📨 Request Recommender Something');
+
 /**
  * The one live panel in a participant's thread during PREPARING/RECOMMENDING.
  * Two numbered missions in a single embed: who they recommend FOR, and the
@@ -121,6 +124,8 @@ export function statusPanel(
     buttons.push(btn(`ax:reco_undo:${me.user_id}`, "I'll change my mind😞", Style.DANGER));
   }
 
+  if (!isSelf && mine.length > 0) buttons.push(requestBtn(me.user_id));
+
   return {
     content: `<@${me.user_id}> your missions 🎯`,
     embeds: [embed({
@@ -159,6 +164,7 @@ export function recoCard(
     components: [row(...[
       btn(`ax:reco_ok:${giftee.user_id}:${reco.reco_id}`, 'Thank you!😊', Style.SUCCESS),
       ...(left > 0 ? [btn(`ax:reco_no:${giftee.user_id}:${reco.reco_id}`, 'Sorry😞', Style.DANGER)] : []),
+      requestBtn(giftee.user_id),
     ])],
   };
 }

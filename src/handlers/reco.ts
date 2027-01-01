@@ -320,7 +320,7 @@ export function cleanNote(raw: string): string | null {
     .replace(/\r\n?/g, '\n')
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
     .trim();
-  return t ? t.slice(0, 500) : null;
+  return t ? t.slice(0, 200) : null;
 }
 
 /**
@@ -352,7 +352,7 @@ export async function recoSend(c: HCtx): Promise<Response> {
   }
   return respond.modal('axm:reco_send', `Send to ${truncate(giftee.display_name, 36)}`, [
     modalText('note', 'A note for them (optional)', {
-      required: false, paragraph: true, max: 500,
+      required: false, paragraph: true, max: 200,
       placeholder: 'Why this one? Anything to know going in? They see it with the pick — anonymously.',
       description: `Sending ${truncate(candLabel(chosen), 70)} — leave blank to send without a note`,
     }),

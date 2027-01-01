@@ -869,11 +869,11 @@ describe('roster edits during recommending (planRoster)', () => {
 });
 
 describe('a note travels with a recommendation', () => {
-  it('cleanNote trims, strips control characters, keeps line breaks, caps at 500', () => {
+  it('cleanNote trims, strips control characters, keeps line breaks, caps at 200', () => {
     expect(cleanNote('  hello\r\nworld\u0007  ')).toBe('hello\nworld');
     expect(cleanNote('   ')).toBeNull();
     expect(cleanNote('')).toBeNull();
-    expect(cleanNote('x'.repeat(600))).toHaveLength(500);
+    expect(cleanNote('x'.repeat(600))).toHaveLength(200);
   });
 
   it('the prepare job reads its cleanup payload defensively', () => {

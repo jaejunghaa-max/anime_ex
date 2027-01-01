@@ -107,7 +107,7 @@ Press **🎯 Recommend an anime**, type a title keyword (English and Japanese
 both work — "frieren", "Sousou no Frieren" and 「葬送のフリーレン」 all find
 the same show), pick the right season, and press **📨 Send**. A small form
 asks for an optional **note** — why this one, what to know going in (up to
-500 characters); leave it blank to send without one. The note travels with
+200 characters); leave it blank to send without one. The note travels with
 the pick: on their pick card, on both status panels, and again at the reveal.
 It never says who wrote it. Repeat while the Recommend button is there — the
 number they asked for is a **maximum**, so stopping early is fine, and one
@@ -366,6 +366,13 @@ Redeploys or crashes lose nothing — it resumes where it left off.
 **Threads stay active** — every three days the bot silently changes each
 participant thread's auto-archive setting and back, and reopens any that went
 inactive, until **🧹 Finish**. Nothing is posted.
+
+**📨 Request Recommender Something** (Recommending) — once a participant has
+received a pick, they can send their Secret Santa a short request (200
+characters, 3 per exchange), for example "something shorter, please". The Santa
+gets it in their thread with a **💬 Reply** button and can answer once. Links and
+pings are removed, and the Santa stays anonymous. The note sent with a pick is
+also capped at 200 characters.
 
 **⏳ Change Deadline** (Sign-ups, Recommending, Running) — move the current
 deadline earlier or later. Panels, auto-stop, the manager pings and the review
