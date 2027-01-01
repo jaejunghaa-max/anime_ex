@@ -9,6 +9,7 @@ import {
   type RecoMap,
 } from './db';
 import { drainJobs } from './jobs';
+import { keepThreadsActive } from './keepalive';
 import { repaintPanels } from './panels';
 import { deadlinePings } from './pings';
 import { adoptSignupOrder } from './validate';
@@ -23,6 +24,9 @@ export async function cronTick(env: Env, cfg: Cfg, scheduledTimeMs: number): Pro
     // Before deadlineChecks, which moves auto-stopped events on.
     await deadlinePings(env).catch((e) => console.error('deadline pings', e));
     await deadlineChecks(env, cfg).catch((e) => console.error('deadline checks', e));
+  }
+  if (minute % 15 === 5) {
+    await keepThreadsActive(env).catch((e) => console.error('thread keep-alive', e));
   }
   if (minute === 7) {
     // Hourly sweep. Neither table had any eviction: oauth_states was pruned

@@ -363,6 +363,10 @@ Redeploys or crashes lose nothing — it resumes where it left off.
 - **🏁 Close Reviews** — one confirm; closing always posts the public gallery
   in `#anime-exchange` along with the private reveal cards.
 
+**Threads stay active** — every three days the bot silently changes each
+participant thread's auto-archive setting and back, and reopens any that went
+inactive, until **🧹 Finish**. Nothing is posted.
+
 **⏳ Change Deadline** (Sign-ups, Recommending, Running) — move the current
 deadline earlier or later. Panels, auto-stop, the manager pings and the review
 channel check follow the new date, and participant threads get a short notice.
