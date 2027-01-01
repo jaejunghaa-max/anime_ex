@@ -112,7 +112,7 @@ async function report(c: HCtx, e: EventRow, channel: string): Promise<string[]> 
     }
   } catch (err) {
     if (!(err instanceof DiscordApiError && (err.status === 403 || err.status === 404))) throw err;
-    return [`⚠ I can't read <#${channel}>. Give the bot **View Channel** and **Read Message History** there, or pick another channel.`];
+    return [`⚠ I can't read <#${channel}>. Give the bot **View Channel** and **Read Message History** there or pick another channel.`];
   }
 
   const synced = Math.max(0, ...missing.flatMap((m) => m.empty.map((r) => r.synced_at ?? 0)));

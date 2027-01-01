@@ -130,7 +130,7 @@ export async function replyModal(c: HCtx, id: string): Promise<Response> {
   return respond.modal(`axm:req_answer:${ctx.request.id}`, 'Reply to the request', [
     modalText('message', 'Your reply (you stay anonymous)', {
       max: MESSAGE_MAX, paragraph: true, placeholder: 'Sure, I will look for a shorter one!',
-      description: 'Keep it kind, and do not say who you are.',
+      description: 'Keep it kind and do not say who you are.',
     }),
   ]);
 }
