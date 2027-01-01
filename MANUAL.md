@@ -241,6 +241,14 @@ Google and review-channel check, and links to the spreadsheet, the review folder
 and the last five finished exchanges. Use **📁 Review Folder** (Running or after
 the reveal) to paste the folder link; the bot only links to it.
 
+**🚫 Blacklist** (manager panel, any time) — pick a member to limit them to 1
+anime, stop them from signing up, or remove them. It applies to new sign-ups and
+sign-up edits, and never changes an existing sign-up by itself.
+
+**Private replies tidy themselves** — in the manager channel, short confirmations
+delete after about 20 seconds. Warnings, prompts with buttons, the Check Reviews
+report and the blacklist stay until you dismiss them.
+
 **📚 History** (participant panel) — anyone can press it, and only they see the
 result: the shows from the last five finished exchanges (and the current one
 once revealed), which of them got a review in a document, and the review folder

@@ -14,8 +14,10 @@ import { MAX_PICKS, rewriteSheet, sheetSlots, writeRecoCells, writeRecoCellsByUs
 import { refreshGallery } from '../gallery';
 import { buildLoops, normalizeListUrl, now, sanitizeName, truncate } from '../util';
 import { bg, HCtx, stale, throttledCountRepaint } from './common';
+import { ruleFor } from './blacklist';
 
 const DRAFT_TTL = 30 * 60;
+const BLOCKED_MSG = '🔒 You cannot sign up for this exchange. Please ask a manager if you think this is a mistake.';
 
 // The list link travels inside partial_answers_json under this key — item ids
 // are numeric strings, so it can never collide.
@@ -152,6 +154,7 @@ export async function signupStart(c: HCtx): Promise<Response> {
   }
   const existing = await getSignup(c.env, e.event_id, c.userId);
   if (!existing) {
+    if (await ruleFor(c) === 'block') return respond.ephemeral({ content: BLOCKED_MSG });
     const n = await countSignups(c.env, e.event_id);
     if (n >= c.cfg.maxParticipants) {
       return respond.ephemeral({ content: `⚠ The event is full (**${c.cfg.maxParticipants}** participants).` });
@@ -333,13 +336,19 @@ export async function signupConfirm(c: HCtx): Promise<Response> {
   if (!draft || !link) {
     return respond.update({ content: '⏳ This wizard expired — press **📝 Sign Up/Edit** to start again.', embeds: [], components: [] });
   }
-  const picks = picksOf(answers);
+  const asked = picksOf(answers);
   const itemAnswers = { ...answers };
   delete itemAnswers[LINK_KEY];
   delete itemAnswers[PICKS_KEY];
   const username = sanitizeName(c.i.member?.user.username ?? '', 40);
   bg(c, async () => {
     const existing = await getSignup(c.env, e.event_id, c.userId);
+    const rule = await ruleFor(c);
+    if (!existing && rule === 'block') {
+      await editOriginal(c.env, c.i.token, { content: BLOCKED_MSG, embeds: [], components: [] });
+      return;
+    }
+    const picks = rule === 'limit' ? 1 : asked;
     if (!existing) {
       const n = await countSignups(c.env, e.event_id);
       if (n >= c.cfg.maxParticipants) {
@@ -386,7 +395,8 @@ export async function signupConfirm(c: HCtx): Promise<Response> {
     await editOriginal(c.env, c.i.token, {
       content:
         `🎉 **You're in!** Your Secret Santa will recommend ${picks > 1 ? `up to **${picks}** anime` : 'an anime'} for you. ` +
-        `You can update your sign-up or withdraw until sign-ups close.${sheetNote}`,
+        `You can update your sign-up or withdraw until sign-ups close.${sheetNote}` +
+        (picks < asked ? '\nThe manager has limited you to 1 anime for this exchange.' : ''),
       embeds: [], components: [],
     });
   });

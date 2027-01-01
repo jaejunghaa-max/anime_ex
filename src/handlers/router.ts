@@ -14,6 +14,8 @@ import * as deadline from './deadline';
 import * as requests from './requests';
 import * as folder from './folder';
 import { showHistory } from './history';
+import { changeBlacklist, showBlacklist } from './blacklist';
+import { tidyReply } from '../tidy';
 import * as reviews from './reviews';
 import * as su from './signup';
 
@@ -32,12 +34,24 @@ export async function routeInteraction(
   if (i.type === IT.PING) return respond.pong();
 
   try {
-    return await dispatch(env, cfg, ec, i);
+    const response = await dispatch(env, cfg, ec, i);
+    await tidyManagerReply(env, ec, i, response);
+    return response;
   } catch (e) {
     const ref = shortRef();
     console.error(`[${ref}] interaction failed`, e instanceof Error ? `${e.message}\n${e.stack}` : e);
     return respond.ephemeral({ content: `⚠ Something went wrong (\`${ref}\`) — try again.` });
   }
+}
+
+/** Only for clicks in the manager channel. Never allowed to fail the click. */
+async function tidyManagerReply(
+  env: Env, ec: ExecutionContext, i: Interaction, response: Response,
+): Promise<void> {
+  if (!i.guild_id || !i.channel_id || i.type === IT.COMMAND) return;
+  const guild = await getGuild(env, i.guild_id).catch(() => null);
+  if (guild?.manager_channel_id !== i.channel_id) return;
+  ec.waitUntil(tidyReply(env, i, response.clone()).catch((e) => console.error('reply tidy failed', e)));
 }
 
 async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction): Promise<Response> {
@@ -168,6 +182,10 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
     case 'reco_send': return reco.recoSend(c);
     case 'req': return requests.requestModal(c, arg);
     case 'history': return showHistory(c);
+    case 'blacklist': return showBlacklist(c);
+    case 'bl_limit': return changeBlacklist(c, 'limit');
+    case 'bl_block': return changeBlacklist(c, 'block');
+    case 'bl_remove': return changeBlacklist(c, 'remove');
     case 'req_reply': return requests.replyModal(c, arg2);
     case 'reco_ok': return reco.recoApprove(c, arg, arg2);
     case 'reco_no': return reco.recoDecline(c, arg, arg2);

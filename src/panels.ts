@@ -192,7 +192,11 @@ export interface ItemSummary { label: string; type: 'FIB' | 'MCQ'; optionCount: 
 export function renderManagerPanel(
   cfg: Cfg, guild: GuildRow, event: EventRow | null, stats: PanelStats, items: ItemSummary[],
 ): Record<string, unknown> {
-  const panel = stagePanel(cfg, guild, event, stats, items);
+  const stage = stagePanel(cfg, guild, event, stats, items);
+  const panel: Record<string, unknown> = {
+    ...stage,
+    components: [...(stage.components as unknown[]), row(btn('ax:blacklist', '🚫 Blacklist'))],
+  };
   const first = (panel.embeds as Array<{ description?: string }>)[0];
   if (first && stats.details) {
     const { top, body } = stats.details;
