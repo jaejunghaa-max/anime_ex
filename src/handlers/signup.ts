@@ -7,11 +7,12 @@
 
 import type { DraftRow, EventRow, FormItem } from '../types';
 import { modalFields } from '../types';
-import { btn, editOriginal, embed, modalSelect, modalText, respond, row, Style } from '../discord';
+import { btn, editOriginal, embed, modalSelect, modalText, postMessage, respond, row, Style } from '../discord';
 import type { RecoRow, SignupRow } from '../types';
 import { activeRecos, answersOf, countSignups, getItems, getSignup, optionsOf, orderedSignups } from '../db';
-import { MAX_PICKS, rewriteSheet, sheetSlots, writeRecoCells, writeSignupRow } from '../sheet';
-import { normalizeListUrl, now, sanitizeName, truncate } from '../util';
+import { MAX_PICKS, rewriteSheet, sheetSlots, writeRecoCells, writeRecoCellsByUserId, writeSignupRow } from '../sheet';
+import { refreshGallery } from '../gallery';
+import { buildLoops, normalizeListUrl, now, sanitizeName, truncate } from '../util';
 import { bg, HCtx, stale, throttledCountRepaint } from './common';
 
 const DRAFT_TTL = 30 * 60;
@@ -397,10 +398,21 @@ export async function signupConfirm(c: HCtx): Promise<Response> {
 // keyed to the clicking user's own signup (§13.2 — never trusted from the
 // payload), so a button always rates the anime *they* were given, out of 10.
 
-const RATE_STATES = ['LAUNCHING', 'RUNNING'] as const;
+// REVEALED stays open until 🧹 Finish deletes the event.
+const RATE_STATES = ['LAUNCHING', 'RUNNING', 'REVEALED'] as const;
 
 const rateOpen = (e: EventRow | null): boolean =>
   !!e && RATE_STATES.includes(e.state as (typeof RATE_STATES)[number]);
+
+/** 🧹 Finish and 🛑 Abort keep the state while their job tears the event down. */
+async function tearingDown(c: HCtx, eventId: number): Promise<boolean> {
+  return !!(await c.env.DB
+    .prepare("SELECT 1 FROM jobs WHERE event_id = ?1 AND kind = 'finish'")
+    .bind(eventId).first());
+}
+
+const CLOSING_MSG = 'Reviews are closing — try rating again once the reveal is posted.';
+const FINISHED_MSG = 'This event is being finished — ratings are locked in.';
 
 /** The participant's own anime, in slot order (max 3 — one panel each). */
 async function myRecos(c: HCtx, eventId: number, signupId: number): Promise<RecoRow[]> {
@@ -418,9 +430,9 @@ async function myRecos(c: HCtx, eventId: number, signupId: number): Promise<Reco
 export async function rateModal(c: HCtx, recoArg: string): Promise<Response> {
   const e = c.event;
   if (!rateOpen(e)) {
-    return stale(c, e && ['CLOSING', 'REVEALED'].includes(e.state)
-      ? 'Reviews are closed — ratings are locked in.' : 'Rating is open while the event is running.');
+    return stale(c, e?.state === 'CLOSING' ? CLOSING_MSG : 'Rating opens once the event is running.');
   }
+  if (await tearingDown(c, e!.event_id)) return stale(c, FINISHED_MSG);
   const me = await getSignup(c.env, e!.event_id, c.userId);
   if (!me) return respond.ephemeral({ content: 'Only participants can rate their given anime.' });
   const mine = await myRecos(c, e!.event_id, me.signup_id);
@@ -450,7 +462,10 @@ export async function rateModal(c: HCtx, recoArg: string): Promise<Response> {
 
 export async function rateSubmit(c: HCtx): Promise<Response> {
   const e = c.event;
-  if (!rateOpen(e)) return stale(c, 'Reviews are closed — ratings are locked in.');
+  if (!rateOpen(e)) {
+    return stale(c, e?.state === 'CLOSING' ? CLOSING_MSG : 'Rating opens once the event is running.');
+  }
+  if (await tearingDown(c, e!.event_id)) return stale(c, FINISHED_MSG);
   const me = await getSignup(c.env, e!.event_id, c.userId);
   if (!me) return respond.ephemeral({ content: 'Only participants can rate their given anime.' });
   const mine = await myRecos(c, e!.event_id, me.signup_id);
@@ -471,22 +486,46 @@ export async function rateSubmit(c: HCtx): Promise<Response> {
   await c.env.DB.batch(updates.map((r) =>
     c.env.DB.prepare('UPDATE recos SET score = ?1, updated_at = ?2 WHERE reco_id = ?3')
       .bind(r.score, now(), r.reco_id)));
+  const revealed = e!.state === 'REVEALED';
   bg(c, async () => {
     if (me.row_order !== null) {
-      // Best-effort row rewrite; a job's self-heal fixes any failure.
+      // Best-effort row rewrite; while running, a job's self-heal fixes any failure.
       const items = await getItems(c.env, e!.event_id);
-      await writeRecoCells(c.env, c.guild, e!, items, me).catch((err: unknown) => {
-        console.error('rating cell write failed (self-heal will fix)', err);
+      const write = revealed ? writeRecoCellsByUserId : writeRecoCells;
+      await write(c.env, c.guild, e!, items, me).catch((err: unknown) => {
+        console.error('rating cell write failed', err);
+      });
+    }
+    if (revealed) {
+      await refreshGallery(c.env, c.guild, e!).catch((err: unknown) => {
+        console.error('gallery refresh failed', err);
+      });
+      await tellSanta(c, e!, me, updates).catch((err: unknown) => {
+        console.error('rating notice to the Santa failed', err);
       });
     }
     const saved = updates
       .map((r) => `**${r.title}** ${r.score === null ? '— cleared' : `**${r.score}/10**`}`)
       .join(' · ');
     await editOriginal(c.env, c.i.token, {
-      content: `⭐ Saved — ${saved}. You can change ratings until reviews close.`,
+      content: `⭐ Saved — ${saved}. You can change ratings until the manager finishes the event.`,
     });
   });
   return respond.deferEphemeral();
+}
+
+/** The reveal card already in the Santa's thread shows the old rating. */
+async function tellSanta(c: HCtx, e: EventRow, me: SignupRow, updates: RecoRow[]): Promise<void> {
+  const all = await orderedSignups(c.env, e.event_id);
+  const idx = all.findIndex((s) => s.signup_id === me.signup_id);
+  if (idx < 0) return;
+  const santa = all[buildLoops(all.map((s) => s.group_no)).santa[idx]!]!;
+  if (!santa.thread_id) return;
+  await postMessage(c.env, santa.thread_id, {
+    content: updates.map((r) => r.score === null
+      ? `⭐ **${me.display_name}** cleared their rating of **${r.title}**.`
+      : `⭐ **${me.display_name}** now rates **${r.title}** **${r.score}/10**.`).join('\n'),
+  });
 }
 
 // ----------------------------------------------------------------- withdraw

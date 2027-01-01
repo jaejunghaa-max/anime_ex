@@ -268,7 +268,8 @@ Everything happens on the two pinned panels:
    reviews under way, **Remind Now** for laggards (thread ping, optional DM
    mirror — the only reminder the bot sends; nothing is scheduled),
    **⏰ Auto-stop** (ON closes reviews by itself at the review deadline),
-   rating out of 10 until Close.
+   rating out of 10 until 🧹 Finish (ratings changed after the reveal update the
+   sheet and gallery).
 7. **Close Reviews**: one confirm — final status sync, all docs flip to
    anyone-with-link **viewer** *before* any reveal link is posted, then reveal
    cards — "X was your Secret Santa. They picked the anime for you." with a

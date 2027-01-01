@@ -466,6 +466,21 @@ export async function writeRecoRows(
   })));
 }
 
+/**
+ * After the reveal nothing re-syncs the sheet, and the manager may have sorted
+ * or trimmed it, so the row is found by its User ID rather than by the
+ * position the bot last wrote it to. A row that is no longer there is left be.
+ */
+export async function writeRecoCellsByUserId(
+  env: Env, guild: GuildRow, event: EventRow, items: FormItem[], row: SignupRow,
+): Promise<void> {
+  if (!event.sheet_id) return;
+  const ids = await valuesGet(env, guild, event.sheet_id, a1('B2:B1000'));
+  const at = ids.findIndex((cells) => String(cells[0] ?? '').trim() === row.user_id);
+  if (at < 0) return;
+  await writeRecoCells(env, guild, event, items, { ...row, row_order: at });
+}
+
 /** Same, for a single participant — loads their picks itself. */
 export async function writeRecoCells(
   env: Env, guild: GuildRow, event: EventRow, items: FormItem[], row: SignupRow,

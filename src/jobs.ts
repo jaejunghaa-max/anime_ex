@@ -10,14 +10,15 @@ import {
   embed, postMessage,
 } from './discord';
 import { activeRecos, getItems, loadRecos, orderedSignups, recosOf, transition } from './db';
-import { animeCard, assignmentHeader, ratingLine, revealCard, statusPanel } from './cards';
+import { animeCard, assignmentHeader, revealCard, statusPanel } from './cards';
+import { galleryMessages } from './gallery';
 import {
   createDoc, docUrl, driveDelete, driveExportText, driveFileMeta, driveFlipAnyoneToReader,
   driveShareAnyone, GoogleApiError, GoogleAuthError, writeDocTemplate,
 } from './google';
 import { repaintPanels, repostPanels } from './panels';
 import { rewriteSheetFromDb, writeRecoRows } from './sheet';
-import { buildLoops, chunkLines, epochToZoned, now, truncate } from './util';
+import { buildLoops, epochToZoned, now, parseIdList, truncate } from './util';
 
 /** Convergence self-heal: one full sheet rewrite from D1, best-effort. Run at
  *  job completion so any drift (failed cell writes, layout changes, manual
@@ -34,16 +35,6 @@ async function healSheet(env: Env, guild: GuildRow, event: EventRow): Promise<vo
 // template_chars, and the clause permanently false-negatived anyone whose
 // last edit fell within a minute of doc creation.
 const WROTE_MIN_CHARS = 20;
-
-/** Message ids stored as a JSON array; a malformed value is simply "none". */
-function parseIdList(json: string): string[] {
-  try {
-    const v = JSON.parse(json || '[]') as unknown;
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 // ------------------------------------------------------------- dispatcher
 
@@ -430,50 +421,11 @@ async function postGallery(
   env: Env, guild: GuildRow, event: EventRow, all: SignupRow[],
   recos: Map<number, RecoRow[]>,
 ): Promise<string[]> {
-  // One section per loop (§6.4): "**Loop 1** (10)" then one line per member in
-  // block order; single-group events get one untitled section.
-  const loops = buildLoops(all.map((s) => s.group_no));
-  const multi = loops.groups.size > 1;
-  const lines: string[] = [];
-  for (const [g, members] of loops.groups) {
-    if (multi) lines.push(`**Loop ${g}** (${members.length})`);
-    for (const i of members) {
-      const s = all[i]!;
-      const santa = all[loops.santa[i]!]!;
-      // "🎁 J (@J) was the Secret Santa of rabbit (@rabbit)" + one bullet per
-      // anime, carrying rabbit's rating and their review link.
-      lines.push(
-        `🎁 **${santa.display_name}** (<@${santa.user_id}>) was the Secret Santa of ` +
-        `**${s.display_name}** (<@${s.user_id}>)`,
-      );
-      const picks = activeRecos(recosOf(recos, s.signup_id));
-      lines.push(...(picks.length ? picks.map((r) => ratingLine(s, r)) : ['• —']));
-    }
-  }
-  // ≤20 lines per embed, ≤10 embeds per message (§6.4), and ≤6000 total embed
-  // chars per message; mentions inside embeds don't ping.
-  const chunks = chunkLines(lines, 3900, 20);
-  let batch: string[] = [];
-  let used = 0;
-  let first = true;
   const posted: string[] = [];
-  const flush = async () => {
-    if (!batch.length) return;
-    const msg = await postMessage(env, guild.participant_channel_id!, {
-      content: first ? `🎉 **${event.topic}** — the full loop, revealed:` : '',
-      embeds: batch.map((d) => embed({ description: d })),
-    });
+  for (const payload of galleryMessages(event, all, recos)) {
+    const msg = await postMessage(env, guild.participant_channel_id!, payload);
     posted.push(msg.id);
-    first = false;
-    batch = [];
-    used = 0;
-  };
-  for (const d of chunks) {
-    if (batch.length >= 10 || used + d.length > 5500) await flush();
-    batch.push(d);
-    used += d.length;
   }
-  await flush();
   return posted;
 }
 

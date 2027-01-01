@@ -157,7 +157,7 @@ Once the picking is done, the manager launches. Your thread gets the
   panel next to its Rate button. Write each review any time before the
   deadline; the links stay in your thread permanently.
 - **⭐ Rate: {anime}** — rate that one anime (1–10); pick "— no rating —" to
-  clear it and come back later. Changeable until reviews close.
+  clear it and come back later. Changeable until the manager finishes the event.
 
 Reminders arrive in this thread as the deadline approaches (and optionally by
 DM, if the manager enabled mirroring). You count as "started" once your doc
@@ -176,6 +176,10 @@ your thread gets the reveal card:
 > **rabbit** (@rabbit) appreciated your picks
 > • rabbit rated **Sousou no Frieren (2023)** ⭐ 9 ([review](…))
 > • rabbit didn't rate **Bocchi the Rock! (2022)** ([review](…))
+
+You can still change a rating after the reveal, until the manager presses
+**🧹 Finish**. The sheet and the gallery update, and your Secret Santa gets a
+short note in their thread. Review docs stay view-only.
 
 The gallery goes to `#anime-exchange`, one header per pair and a bullet per
 anime:

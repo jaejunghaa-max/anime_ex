@@ -325,3 +325,13 @@ function randomInt(maxExclusive: number): number {
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+/** Message ids stored as a JSON array; a malformed value is simply "none". */
+export function parseIdList(json: string): string[] {
+  try {
+    const v = JSON.parse(json || '[]') as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
