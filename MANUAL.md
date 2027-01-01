@@ -241,6 +241,14 @@ Google and review-channel check, and links to the spreadsheet, the review folder
 and the last five finished exchanges. Use **📁 Review Folder** (Running or after
 the reveal) to paste the folder link; the bot only links to it.
 
+**💾 Backups and Drive folders** — the bot keeps a **JAC Anime Exchanges**
+folder in the connected Drive, with one folder per exchange (review docs made at
+Launch go there). When reviews close it copies every review doc into that
+exchange's **Backup copies** folder; **💾 Back Up Now** (Running or after the
+reveal) does the same at any time. Copies are private. 🛑 Abort deletes the
+originals but leaves the copies. The bot cannot write into folders you made
+yourself.
+
 **🚫 Blacklist** (manager panel, any time) — pick a member to limit them to 1
 anime, stop them from signing up, or remove them. It applies to new sign-ups and
 sign-up edits, and never changes an existing sign-up by itself.

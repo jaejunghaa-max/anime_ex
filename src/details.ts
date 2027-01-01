@@ -6,6 +6,7 @@ import type { Env, EventRow, GuildRow, SignupRow } from './types';
 import { dapi, DiscordApiError } from './discord';
 import { activeRecos, loadRecos, orderedSignups, pendingRecos, recosOf } from './db';
 import { isConnected, sheetUrl } from './google';
+import { backupsLeft, folderUrl } from './backup';
 import { buildLoops, now, truncate, ts } from './util';
 
 export interface PanelDetails { top: string; body: string }
@@ -93,6 +94,11 @@ async function linkLines(env: Env, guild: GuildRow, e: EventRow | null): Promise
   const out: string[] = [];
   if (e?.sheet_id) out.push(`[Spreadsheet](${sheetUrl(e.sheet_id)})`);
   if (e?.folder_url) out.push(`[This exchange's review folder](${e.folder_url})`);
+  if (e?.drive_backup_id) out.push(`[Backup copies](${folderUrl(e.drive_backup_id)})`);
+  if (e?.backup_requested) {
+    const left = await backupsLeft(env, e.event_id);
+    if (left) out.push(`💾 ${left} documents are still waiting to be backed up.`);
+  }
   const past = await env.DB
     .prepare('SELECT title, sheet_url, folder_url FROM exchange_history WHERE guild_id = ?1 ORDER BY finished_at DESC, id DESC LIMIT 5')
     .bind(guild.guild_id).all<{ title: string; sheet_url: string | null; folder_url: string | null }>();

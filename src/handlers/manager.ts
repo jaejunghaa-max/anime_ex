@@ -1224,7 +1224,7 @@ export function abort(c: HCtx): Response {
   return confirm(
     '🛑 **Abort this event?** This deletes:\n' +
     '• the bot\'s event data and every private thread\n' +
-    '• **the Google Sheet and all review Docs** — permanently, from your Drive\n' +
+    '• **the Google Sheet and all review Docs** — permanently, from your Drive (backup copies stay)\n' +
     '• the reveal gallery, if it has already been posted\n' +
     'Any running launch/close/sync stops. This cannot be undone — use **🧹 Finish** ' +
     'instead if you want to keep the sheet and the reviews.',

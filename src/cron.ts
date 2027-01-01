@@ -9,6 +9,7 @@ import {
   type RecoMap,
 } from './db';
 import { drainJobs } from './jobs';
+import { runBackups } from './backup';
 import { keepThreadsActive } from './keepalive';
 import { repaintPanels } from './panels';
 import { deadlinePings } from './pings';
@@ -47,6 +48,8 @@ export async function cronTick(env: Env, cfg: Cfg, scheduledTimeMs: number): Pro
   }
   if (sent === 0) {
     await drainJobs(env, cfg).catch((e) => console.error('job drain', e));
+    const done = await runBackups(env).catch((e) => { console.error('backup', e); return false; });
+    if (done) await repaintDirtyPanels(env, cfg).catch((e) => console.error('dirty panels', e));
   }
 }
 

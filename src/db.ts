@@ -46,11 +46,16 @@ export async function transition(
   env: Env, eventId: number, from: EventState, to: EventState,
 ): Promise<boolean> {
   // The two ends of the reviewing window (🔎 Check Reviews).
-  const stamp = to === 'LAUNCHING' ? ', launched_at = ?2' : to === 'CLOSING' ? ', closed_at = ?2' : '';
+  const stamp = to === 'LAUNCHING' ? ', launched_at = ?2' : to === 'CLOSING' ? ', closed_at = ?2, backup_requested = 1' : '';
   const res = await env.DB
     .prepare(`UPDATE events SET state = ?1, updated_at = ?2${stamp} WHERE event_id = ?3 AND state = ?4`)
     .bind(to, now(), eventId, from).run();
-  return (res.meta.changes ?? 0) > 0;
+  const moved = (res.meta.changes ?? 0) > 0;
+  // Closing backs up the final versions, even if there was an earlier copy.
+  if (moved && to === 'CLOSING') {
+    await env.DB.prepare('UPDATE recos SET backup_id = NULL WHERE event_id = ?1').bind(eventId).run();
+  }
+  return moved;
 }
 
 /** DB.batch in slices of 40 statements — keeps large per-participant write

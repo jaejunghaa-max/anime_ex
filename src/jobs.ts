@@ -13,6 +13,7 @@ import { activeRecos, getItems, loadRecos, orderedSignups, recosOf, transition }
 import { animeCard, assignmentHeader, revealCard, statusPanel } from './cards';
 import { galleryMessages } from './gallery';
 import { showsOf } from './shows';
+import { backupBatch, exchangeFolder, forgetFolders } from './backup';
 import {
   createDoc, docUrl, driveDelete, driveExportText, driveFileMeta, driveFlipAnyoneToReader,
   driveShareAnyone, sheetUrl, GoogleApiError, GoogleAuthError, writeDocTemplate,
@@ -325,12 +326,23 @@ async function launchTick(env: Env, cfg: Cfg, guild: GuildRow, event: EventRow, 
   ).bind(event.event_id, cfg.jobBatch).all<RecoRow>();
 
   if (needDocs.results.length > 0) {
+    // Tidiness only: a folder problem must not hold up the launch.
+    let folder = await exchangeFolder(env, guild, event).catch((e) => {
+      console.error('exchange folder failed', e);
+      return undefined;
+    });
     const touched = new Set<number>();
     for (const r of needDocs.results) {
       const owner = byId.get(r.signup_id);
       if (!owner) continue;
       const anime = r.title ?? 'their anime';
-      const id = await createDoc(env, guild, `Review of ${anime} by ${owner.display_name}`);
+      const title = `Review of ${anime} by ${owner.display_name}`;
+      const id = await createDoc(env, guild, title, folder).catch(async (e) => {
+        if (!folder || !(e instanceof GoogleApiError && e.status === 404)) throw e;
+        await forgetFolders(env, event); // deleted by hand; remade next tick
+        folder = undefined;
+        return createDoc(env, guild, title);
+      });
       await env.DB.prepare('UPDATE recos SET doc_id = ?1, doc_url = ?2, updated_at = ?3 WHERE reco_id = ?4')
         .bind(id, docUrl(id), now(), r.reco_id).run();
       // "given to J(@j_handle)" — falls back to the display name alone for
@@ -613,6 +625,9 @@ async function finishTick(env: Env, cfg: Cfg, guild: GuildRow, event: EventRow, 
   // sheet and review docs. 🧹 Finish leaves all of that in place, because
   // there the event ended normally and the artifacts are the whole point.
   const payload = JSON.parse(job.payload_json || '{}') as { files?: boolean };
+
+  // A requested backup finishes before anything it depends on is deleted.
+  if (!payload.files && event.backup_requested && !(await backupBatch(env, guild, event))) return;
 
   if (payload.files) {
     // Docs first, batched — one subrequest each, and there is one per anime.

@@ -129,6 +129,27 @@ export function driveExportText(env: Env, guild: GuildRow, fileId: string): Prom
     undefined, { raw: true });
 }
 
+const DRIVE_FILES = 'https://www.googleapis.com/drive/v3/files';
+
+export async function driveCreateFolder(
+  env: Env, guild: GuildRow, name: string, parent?: string,
+): Promise<string> {
+  const res = await gapi<{ id: string }>(env, guild, 'POST', `${DRIVE_FILES}?fields=id`, {
+    name: truncate(name, 200), mimeType: 'application/vnd.google-apps.folder',
+    ...(parent ? { parents: [parent] } : {}),
+  });
+  return res.id;
+}
+
+/** A copy is private to the account: link sharing is not carried over. */
+export async function driveCopy(
+  env: Env, guild: GuildRow, fileId: string, name: string, parent: string,
+): Promise<string> {
+  const res = await gapi<{ id: string }>(env, guild, 'POST', `${DRIVE_FILES}/${fileId}/copy?fields=id`,
+    { name, parents: [parent] });
+  return res.id;
+}
+
 /** Permanently delete a file this app created (drive.file scope covers it).
  *  Used only by the abort teardown; 🧹 Finish leaves everything in place. */
 export async function driveDelete(env: Env, guild: GuildRow, fileId: string): Promise<void> {
@@ -174,7 +195,16 @@ export function docUrl(docId: string): string {
   return `https://docs.google.com/document/d/${docId}/edit`;
 }
 
-export async function createDoc(env: Env, guild: GuildRow, title: string): Promise<string> {
+export async function createDoc(
+  env: Env, guild: GuildRow, title: string, parent?: string,
+): Promise<string> {
+  // Through Drive when there is a folder: one call creates it in place.
+  if (parent) {
+    const file = await gapi<{ id: string }>(env, guild, 'POST', `${DRIVE_FILES}?fields=id`, {
+      name: truncate(title, 300), mimeType: 'application/vnd.google-apps.document', parents: [parent],
+    });
+    return file.id;
+  }
   const res = await gapi<{ documentId: string }>(env, guild, 'POST',
     'https://docs.googleapis.com/v1/documents', { title: truncate(title, 300) });
   return res.documentId;

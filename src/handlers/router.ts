@@ -14,6 +14,7 @@ import * as deadline from './deadline';
 import * as requests from './requests';
 import * as folder from './folder';
 import { showHistory } from './history';
+import { backupNow } from './backup';
 import { changeBlacklist, showBlacklist } from './blacklist';
 import { tidyReply } from '../tidy';
 import * as reviews from './reviews';
@@ -154,6 +155,7 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
     case 'launch': return arg === 'go' ? mgr.launchGo(c) : mgr.launchModal(c);
     case 'deadline': return deadline.deadlineModal(c);
     case 'folder': return folder.folderModal(c);
+    case 'backup': return backupNow(c);
     // RUNNING … REVEALED (manager)
     case 'review_channel': return reviews.setReviewChannel(c);
     case 'review_check': return reviews.checkReviews(c);

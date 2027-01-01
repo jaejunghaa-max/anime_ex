@@ -160,6 +160,8 @@ const deadlineBtn = () => btn('ax:deadline', '⏳ Change Deadline');
 
 const folderBtn = () => btn('ax:folder', '📁 Review Folder');
 
+const backupBtn = () => btn('ax:backup', '💾 Back Up Now');
+
 const abortBtn = () => btn('ax:abort', '🛑 Abort', Style.DANGER);
 
 const googleBtnLabel = (g: GuildRow) => (isConnected(g) ? '🔗 Reconnect Google' : '🔗 Connect Google');
@@ -413,7 +415,7 @@ function stagePanel(
           autostopBtn(e),
           btn('ax:close', '🏁 Close Reviews', Style.PRIMARY),
           abortBtn(),
-        ), ...reviewCheckRows(deadlineBtn(), folderBtn())],
+        ), ...reviewCheckRows(deadlineBtn(), folderBtn(), backupBtn())],
       };
     }
     case 'CLOSING': {
@@ -443,7 +445,7 @@ function stagePanel(
             `**${stats.count}** participants · ${loopsPhrase(stats.groupSizes)} · review deadline was ${ts(e.review_deadline!)}\n` +
             `Docs are view-only; reveals are posted in participant threads.\n` + reviewChannelLine(guild) + finishing,
         })],
-        components: [row(btn('ax:finish', '🧹 Finish', Style.PRIMARY), abortBtn()), ...reviewCheckRows(folderBtn())],
+        components: [row(btn('ax:finish', '🧹 Finish', Style.PRIMARY), abortBtn()), ...reviewCheckRows(folderBtn(), backupBtn())],
       };
     }
     default:

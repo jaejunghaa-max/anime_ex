@@ -60,6 +60,8 @@ export interface GuildRow {
   google_email: string | null;
   /** Where people post reviews by hand (🔎 Check Reviews). */
   review_channel_id?: string | null;
+  /** The bot's "JAC Anime Exchanges" folder. */
+  drive_root_id?: string | null;
   created_at: number;
 }
 
@@ -86,6 +88,9 @@ export interface EventRow {
   launched_at?: number | null;
   /** Manager-pasted Drive folder link; only ever linked to. */
   folder_url?: string | null;
+  drive_folder_id?: string | null;
+  drive_backup_id?: string | null;
+  backup_requested?: number;
   closed_at?: number | null;
   reminder_days: string;
   dm_mirror: number;
