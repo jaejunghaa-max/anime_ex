@@ -7,7 +7,7 @@ import {
   createChannel, dapi, DiscordApiError, editOriginal,
   managerChannelOverwrites, participantChannelOverwrites, respond,
 } from '../discord';
-import { panelStats, postAndPinPanel, renderManagerPanel, renderParticipantPanel } from '../panels';
+import { panelStats, postAndPinPanel, repaintPanels, renderManagerPanel, renderParticipantPanel } from '../panels';
 import { now } from '../util';
 
 const MANAGER_CHANNEL = 'anime-exchange-manager';
@@ -157,6 +157,10 @@ async function doSetup(
        manager_role_id = excluded.manager_role_id`,
   ).bind(guildId, g.manager_channel_id, g.participant_channel_id, g.manager_msg_id,
     g.participant_msg_id, g.manager_role_id, g.created_at).run();
+
+  // Redraw panels that already existed, so buttons added by a newer deploy
+  // appear even in a state where nothing else repaints (REVEALED).
+  await repaintPanels(env, cfg, guildId).catch((e) => console.error('setup repaint failed', e));
 
   const done = notes.length ? notes.map((n) => `• ${n}`).join('\n') : '• Everything already in place — panels re-verified.';
   return `✅ Setup ${sub === 'repair' ? 'repair ' : ''}complete:\n${done}\n\n` +
