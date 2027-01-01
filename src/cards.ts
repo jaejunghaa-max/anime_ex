@@ -200,7 +200,7 @@ export function assignmentHeader(
         title: '🎁 Your pick',
         description:
           `You are the Secret Santa of **${myGiftee.display_name}** (<@${myGiftee.user_id}>).\n` +
-          `They will watch the anime, and review ${theirs.length > 1 ? 'them' : 'it'}.\n` +
+          `They will watch the anime and review ${theirs.length > 1 ? 'them' : 'it'}.\n` +
           `MAL/AniList: ${myGiftee.list_url || '—'}\n` +
           `${theirs.map((r) => `• **${animeLabel(r)}**`).join('\n') || '• —'}`,
       }),
