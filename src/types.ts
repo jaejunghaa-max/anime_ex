@@ -58,6 +58,8 @@ export interface GuildRow {
   manager_role_id: string | null;
   google_refresh_token_enc: string | null;
   google_email: string | null;
+  /** Where people post reviews by hand (🔎 Check Reviews). */
+  review_channel_id?: string | null;
   created_at: number;
 }
 
@@ -81,6 +83,8 @@ export interface EventRow {
   reco_deadline: number | null;
   reco_banner_flipped: number;
   review_deadline: number | null;
+  launched_at?: number | null;
+  closed_at?: number | null;
   reminder_days: string;
   dm_mirror: number;
   /** v3: how many times each participant may "Sorry😞" a recommendation (0–9). */

@@ -10,6 +10,7 @@ import { HCtx, managerOnly, stale } from './common';
 import { handleSetup, isAdmin } from './setup';
 import * as mgr from './manager';
 import * as reco from './reco';
+import * as reviews from './reviews';
 import * as su from './signup';
 
 // Actions any member may use; everything else under ax:/axm: is manager-only (§13.2).
@@ -129,6 +130,9 @@ async function dispatch(env: Env, cfg: Cfg, ec: ExecutionContext, i: Interaction
         : arg === 'restore' ? mgr.rosterRestore(c)
         : mgr.rosterReview(c);
     case 'launch': return arg === 'go' ? mgr.launchGo(c) : mgr.launchModal(c);
+    // RUNNING … REVEALED (manager)
+    case 'review_channel': return reviews.setReviewChannel(c);
+    case 'review_check': return reviews.checkReviews(c);
     // RUNNING / RECOMMENDING (manager)
     case 'refresh': return mgr.refreshStatus(c);
     case 'remind': return arg === 'go' ? mgr.remindNowGo(c) : mgr.remindNow(c);

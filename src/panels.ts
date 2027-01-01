@@ -167,6 +167,18 @@ const themeLine = (e: EventRow): string => (e.theme ? `🎨 **Theme:** ${e.theme
 
 const autostopBtn = (e: EventRow) => btn('ax:autostop', `⏰ Auto-stop: ${e.auto_stop ? 'ON' : 'OFF'}`);
 
+const reviewChannelLine = (g: GuildRow): string =>
+  `📮 **Review channel:** ${g.review_channel_id ? `<#${g.review_channel_id}>` : 'not set'}`;
+
+/** Channel menu (text and announcement channels) + the check button. */
+const reviewCheckRows = () => [
+  row({
+    type: 8, custom_id: 'ax:review_channel', channel_types: [0, 5],
+    placeholder: 'Set review channel…', min_values: 1, max_values: 1,
+  }),
+  row(btn('ax:review_check', '🔎 Check Reviews')),
+];
+
 export interface ItemSummary { label: string; type: 'FIB' | 'MCQ'; optionCount: number; visible: boolean }
 
 // ---------------------------------------------------------- manager panel
@@ -367,7 +379,8 @@ export function renderManagerPanel(
             sheetTop(e) +
             `**Review deadline:** ${ts(e.review_deadline!)} (${ts(e.review_deadline!, 'R')})\n` +
             `**${stats.started} / ${stats.count}** participants started writing · ` +
-            `**${stats.reviewsStarted} / ${stats.docsTotal}** reviews are being written\n${sync}` + googleWarning(guild) +
+            `**${stats.reviewsStarted} / ${stats.docsTotal}** reviews are being written\n${sync}\n` +
+            reviewChannelLine(guild) + googleWarning(guild) +
             stallLine(stats.activeJob) + abortingLine(stats),
         })],
         components: [row(
@@ -376,7 +389,7 @@ export function renderManagerPanel(
           autostopBtn(e),
           btn('ax:close', '🏁 Close Reviews', Style.PRIMARY),
           abortBtn(),
-        )],
+        ), ...reviewCheckRows()],
       };
     }
     case 'CLOSING': {
@@ -404,9 +417,9 @@ export function renderManagerPanel(
           description:
             sheetTop(e) +
             `**${stats.count}** participants · ${loopsPhrase(stats.groupSizes)} · review deadline was ${ts(e.review_deadline!)}\n` +
-            `Docs are view-only; reveals are posted in participant threads.` + finishing,
+            `Docs are view-only; reveals are posted in participant threads.\n` + reviewChannelLine(guild) + finishing,
         })],
-        components: [row(btn('ax:finish', '🧹 Finish', Style.PRIMARY), abortBtn())],
+        components: [row(btn('ax:finish', '🧹 Finish', Style.PRIMARY), abortBtn()), ...reviewCheckRows()],
       };
     }
     default:

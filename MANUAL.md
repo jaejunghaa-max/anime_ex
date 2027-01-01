@@ -363,6 +363,15 @@ Redeploys or crashes lose nothing — it resumes where it left off.
 - **🏁 Close Reviews** — one confirm; closing always posts the public gallery
   in `#anime-exchange` along with the private reveal cards.
 
+**📮 Review channel check** (while Running and after the reveal) — for people
+who post their review in a channel and leave the doc empty. Pick the channel in
+the panel's **Set review channel** menu, then press **🔎 Check Reviews**: only
+you see the list of empty docs and whether each person posted there between
+launch and the end of reviews (the deadline, or the close if that came first).
+Later posts are not counted. It checks who posted, not what they wrote, and does not look
+inside threads. The bot needs **View Channel** and **Read Message History** in
+that channel.
+
 **CLOSING** — a final status snapshot is taken, then **all docs flip to
 view-only before any reveal link is posted**, then reveal cards (and the
 gallery, if chosen) go out.
